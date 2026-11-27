@@ -504,6 +504,8 @@ pub enum Resp {
     /// The song `song`'s music video (`None`: it has none, or none was sure).
     MusicVideo { song: String, video: Option<ytm::MusicVideo> },
     LoggedIn(bool),
+    /// The session is active, but the system credential store refused to save it.
+    TemporarySignIn,
     /// A past search left the account's history; the list already shows it gone.
     SearchForgotten,
     Error(String),
@@ -1492,7 +1494,7 @@ impl Backend {
                             match cover {
                                 CoverChange::Set(jpeg) => {
                                     let session = api.account().ok_or_else(|| anyhow::anyhow!("sign in to change the picture"))?;
-                                    let blob = session.upload_playlist_cover(&self.http(), &id, jpeg).await?;
+                                    let blob = session.upload_playlist_cover(&id, jpeg).await?;
                                     ytm::set_playlist_cover(api, &id, &blob).await
                                 }
                                 CoverChange::Remove => ytm::remove_playlist_cover(api, &id).await,
@@ -1580,11 +1582,11 @@ impl Backend {
                     Resp::Subscribed { channel_id, on, ok: result.is_ok() }
                 }
                 Req::SetCookie(input) => {
-                    self.set_cookie(&input).await?;
+                    let saved = self.set_cookie(&input).await?;
                     *self.premium.lock().await = Err(None);
                     self.warm_signed_in();
                     log::info!("signed in");
-                    Resp::LoggedIn(true)
+                    if saved { Resp::LoggedIn(true) } else { Resp::TemporarySignIn }
                 }
                 Req::Logout => {
                     self.forget_session().await;
@@ -1698,7 +1700,7 @@ impl Backend {
         let (mut done, mut failed) = (0, Vec::new());
         for f in files {
             let name = f.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-            match session.upload(&self.http(), f).await {
+            match session.upload(f).await {
                 Ok(()) => done += 1,
                 Err(e) => {
                     log::warn!("upload {name}: {e:#}");
@@ -1868,7 +1870,7 @@ impl Backend {
     }
 
     /// Sign in with the youtube.com cookies the Google sign-in window hands over.
-    async fn set_cookie(&self, cookie: &str) -> anyhow::Result<()> {
+    async fn set_cookie(&self, cookie: &str) -> anyhow::Result<bool> {
         let cookie = cookie.trim();
         anyhow::ensure!(!cookie.is_empty(), "no youtube.com cookies found");
         let session = self.api.session_from_cookie(cookie).await.inspect_err(|e| {
@@ -1876,13 +1878,13 @@ impl Backend {
             let names: Vec<&str> = cookie.split(';').filter_map(|kv| kv.trim().split('=').next()).take(40).collect();
             log::warn!("cookie sign-in rejected: {e:#}; cookie names: {names:?}");
         })?;
-        self.api.sign_in(session);
+        let saved = self.api.sign_in(session);
         // The sign-in window's copy of the session would go stale as the app takes new
         // cookies, and opening it again would show Google the old ones, which it treats
         // as stolen and signs the session out. Keep only the app's copy.
         let profile = self.login_profile();
         let _ = tokio::task::spawn_blocking(move || crate::login::forget(&profile)).await;
-        Ok(())
+        Ok(saved)
     }
 
     async fn start_playback(&self, listed: &str, song_of: Option<&Track>, carried: Option<Track>, generation: u64, at: std::time::Duration, report: bool) -> anyhow::Result<()> {

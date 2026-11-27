@@ -23,7 +23,7 @@ settings-clear = Hapus
 ## Account
 
 settings-signed-in-desc = Masuk pakai Google. Beranda, koleksi, dan lagu yang kamu suka diambil dari akun ini. Disimpan terenkripsi di Windows Credential Manager.
-settings-signed-in-desc-system = Masuk pakai Google. Beranda, koleksi, dan lagu yang kamu suka diambil dari akun ini. Disimpan di keyring sistem, atau kalau itu nggak bisa dipakai, di file yang cuma kamu yang bisa baca.
+settings-signed-in-desc-system = Masuk pakai Google. Beranda, koleksi, dan lagu yang kamu suka diambil dari akun ini. Disimpan di keyring sistem.
 settings-sign-out = Keluar
 settings-channel = Channel
 settings-channel-desc = Akun Google kamu dan tiap channel YouTube yang dikelolanya punya koleksi, lagu favorit, riwayat, dan rekomendasi masing-masing.
@@ -383,7 +383,7 @@ settings-address = Alamat
 settings-saved = Tersimpan
 settings-save = Simpan
 settings-proxy-password-note = Kata sandi di dalam alamat disimpan di Windows Credential Manager.
-settings-proxy-password-note-system = Kata sandi di dalam alamat disimpan di keyring sistem, atau kalau itu nggak bisa dipakai, di file yang cuma kamu yang bisa baca.
+settings-proxy-password-note-system = Kata sandi di dalam alamat disimpan di keyring sistem.
 settings-checking = Lagi ngecek…
 settings-proxy-test-desc = Cek apakah YouTube Music merespons lewat pengaturan ini.
 settings-test-connection = Tes koneksi

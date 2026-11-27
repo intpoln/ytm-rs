@@ -142,7 +142,7 @@ fn run(profile_dir: PathBuf) -> anyhow::Result<String> {
     let loaded_proxy = proxy.clone();
     let mut context = WebContext::new(Some(profile_dir));
     let webview = crate::login::build_in(
-        crate::proxy::webview(WebViewBuilder::new_with_web_context(&mut context), false)
+        crate::proxy::webview(WebViewBuilder::new_with_web_context(&mut context))
             .with_initialization_script(BRIDGE)
             .with_focused(false)
             .with_ipc_handler(move |req| {

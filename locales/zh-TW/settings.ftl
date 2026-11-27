@@ -23,7 +23,7 @@ settings-clear = 清除
 ## Account
 
 settings-signed-in-desc = 使用 Google 登入。您的主頁、圖書館和讚都來自此帳戶。在 Windows 憑證管理器中加密儲存。
-settings-signed-in-desc-system = 使用 Google 登入。您的主頁、圖書館和讚都來自此帳戶。保存在系統鑰匙圈中；如果用不了，就保存在只有你能讀取的檔案裡。
+settings-signed-in-desc-system = 使用 Google 登入。您的主頁、圖書館和讚都來自此帳戶。保存在系統鑰匙圈中。
 settings-sign-out = 退出
 settings-channel = 頻道
 settings-channel-desc = 您的 Google 帳戶及其管理的每個 YouTube 頻道都有自己的庫、喜歡、歷史記錄和推薦。
@@ -383,7 +383,7 @@ settings-address = 地址
 settings-saved = 已儲存
 settings-save = 保存
 settings-proxy-password-note = 位址中的密碼保存在 Windows 憑證管理員中。
-settings-proxy-password-note-system = 位址中的密碼保存在系統鑰匙圈中；如果用不了，就保存在只有你能讀取的檔案裡。
+settings-proxy-password-note-system = 位址中的密碼保存在系統鑰匙圈中。
 settings-checking = 正在檢查中…
 settings-proxy-test-desc = 檢查 YouTube Music 是否透過此設定應答。
 settings-test-connection = 測試連接

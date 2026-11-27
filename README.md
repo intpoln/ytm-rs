@@ -5,8 +5,8 @@
   <p>Built in Rust with egui and rodio. No Electron, no browser-based player, and around 130 MB of memory while playing.</p>
 
   <p>
-    <a href="https://github.com/grapedjuice/ytm-rs/releases/latest"><img src="https://img.shields.io/github/v/release/grapedjuice/ytm-rs?style=flat-square&color=ff4e45" alt="Latest release"></a>
-    <a href="https://github.com/grapedjuice/ytm-rs/releases"><img src="https://img.shields.io/github/downloads/grapedjuice/ytm-rs/total?style=flat-square&color=ff4e45" alt="Downloads"></a>
+    <a href="https://github.com/intpoln/ytm-rs/releases"><img src="https://img.shields.io/github/v/release/intpoln/ytm-rs?style=flat-square&color=ff4e45" alt="Latest release"></a>
+    <a href="https://github.com/intpoln/ytm-rs/releases"><img src="https://img.shields.io/github/downloads/intpoln/ytm-rs/total?style=flat-square&color=ff4e45" alt="Downloads"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-333?style=flat-square" alt="Platforms">
     <a href="LICENSE"><img src="https://img.shields.io/github/license/grapedjuice/ytm-rs?style=flat-square&color=333" alt="License: GPL-3.0"></a>
     <a href="https://ko-fi.com/grapedjuice"><img src="https://img.shields.io/badge/Ko--fi-support-ff4e45?style=flat-square&logo=kofi&logoColor=white" alt="Support on Ko-fi"></a>
@@ -14,8 +14,8 @@
   </p>
 
   <p>
-    <a href="https://grapedjuice.github.io/ytm-rs/">Website</a> ·
-    <a href="https://github.com/grapedjuice/ytm-rs/releases/latest">Download</a> ·
+    <a href="https://grapedjuice.github.io/ytm-rs/">Upstream website</a> ·
+    <a href="https://github.com/intpoln/ytm-rs/releases">Download</a> ·
     <a href="#features">Features</a> ·
     <a href="#installation">Installation</a> ·
     <a href="#building-from-source">Build from source</a> ·
@@ -23,6 +23,8 @@
     <a href="https://discord.gg/wj9ycNgHV6">Discord</a>
   </p>
 </div>
+
+This is the `intpoln/ytm-rs` fork of grapedjuice's YouTube Music client. Builds from this source use the fork's release channel. Automatic updates and external playback helpers are off by default. See [Installation](#installation) for build and download options and [Privacy](PRIVACY.md) for how the app handles your sign-in.
 
 <p align="center">
   <img src="docs/readme/v2/hero.jpg" alt="ytm-rs playing Espresso by Sabrina Carpenter with synced lyrics in the Apple Music theme, in front of the Home page, with the mini player floating over both" width="100%">
@@ -88,7 +90,7 @@ Most YouTube Music desktop apps are the website running in a hidden browser. ytm
 - **Mini player:** shrink the window to a small strip with the song and controls (Ctrl+M), or try the experimental pill that sits in a corner and opens on hover.
   On Wayland, turn on Settings › Mini player › Keep on top on Wayland for the pin to keep the window above others (it opens through XWayland).
 - **System-wide media shortcuts:** play/pause, next, previous, volume and Recognize song work while another app is in front or the window is in the tray. Change them in Settings › Keyboard shortcuts.
-- Automatic updates in the background for both the installed and portable versions, with release notes when an update is ready. Pick the Nightly channel for builds of the newest changes.
+- Optional automatic updates for both the installed and portable versions, with release notes when an update is ready. Pick the Nightly channel for builds of the newest changes.
 
 ## Screenshots
 
@@ -102,7 +104,7 @@ Most YouTube Music desktop apps are the website running in a hidden browser. ytm
 
 ## Installation
 
-Downloads for every platform are on the [latest release](https://github.com/grapedjuice/ytm-rs/releases/latest). Once installed, ytm-rs keeps itself up to date; you can turn this off, or switch to nightly builds, in **Settings › About › Updates**.
+Find published builds on the [fork’s releases page](https://github.com/intpoln/ytm-rs/releases). If it has no build for your platform, [build this fork from source](#building-from-source). Automatic updates are opt-in under **Settings › About › Updates**.
 
 Update checks use GitHub's API, which allows 60 requests an hour without a token, shared by everyone on your IP address. Behind a busy VPN, proxy or shared network, that can run out. If Settings says GitHub is limiting update checks, create a [personal access token](https://github.com/settings/personal-access-tokens/new) (it needs no permissions; public repositories only) and set it as the `YTM_GITHUB_TOKEN` environment variable. ytm-rs sends it only to `api.github.com`.
 
@@ -120,11 +122,7 @@ Download `ytm-rs-setup-<version>.exe` and run it. Most PCs (Intel or AMD) need t
 
 Download `ytm-rs-setup-<version>-macos-aarch64.dmg` (Apple silicon) or `-macos-x86_64.dmg` (Intel), open it, and drag **ytm-rs** to Applications. Requires macOS 11 or later.
 
-The app isn't notarized, so the first time, right-click it and pick **Open**, or run:
-
-```sh
-xattr -dr com.apple.quarantine /Applications/ytm-rs.app
-```
+The release build uses an ad-hoc signature. If Gatekeeper blocks it, you can [build the fork locally](#building-from-source).
 
 Sign-ins are kept in your login Keychain. Jam links don't open the app on macOS yet; type the code on the **Listen together** page instead.
 
@@ -133,17 +131,19 @@ Sign-ins are kept in your login Keychain. Jam links don't open the app on macOS 
 <details>
 <summary><b>Linux</b></summary>
 
+From a reviewed checkout of this fork, run the following command as your normal user. The installer requires curl, jq, sha256sum and tar.
+
 ```sh
-curl -fsSL https://raw.githubusercontent.com/grapedjuice/ytm-rs/main/linux/install.sh | sh
+sh linux/install.sh
 ```
 
-This installs ytm-rs for your user (no root) in `~/.local/lib/ytm-rs`, with a `ytm-rs` command and an app menu entry. If WebKitGTK, other required libraries or desktop-file-utils (which lets the browser open jam links in the app) are missing, it installs them too (that step asks for your password). You can also download `ytm-rs-<version>-linux-x86_64.tar.gz`, extract it and run `./install.sh`.
+This downloads the latest stable Linux archive from `intpoln/ytm-rs`, checks its SHA-256 against GitHub’s release metadata and installs it in `~/.local/lib/ytm-rs`. To select a specific release, pass its tag as the argument. The script adds a menu entry and prints the package-manager command for any missing system libraries.
 
 On Debian, Ubuntu and their derivatives you can instead download `ytm-rs_<version>_amd64.deb` and open it, or run `sudo apt install ./ytm-rs_<version>_amd64.deb`. It doesn't update itself: when a new version is out, the app says so and links to the new `.deb`, which installs over the old one. To uninstall it, run `sudo apt remove ytm-rs`.
 
 On Arch Linux and its derivatives you can instead download `ytm-rs-<version>-1-x86_64.pkg.tar.zst` and run `sudo pacman -U ./ytm-rs-<version>-1-x86_64.pkg.tar.zst`, which also installs the libraries it needs. It doesn't update itself either: when a new version is out, the app says so and links to the new package, which installs over the old one the same way. To uninstall it, run `sudo pacman -R ytm-rs`.
 
-On other x86-64 distributions with glibc 2.35 or newer (Ubuntu 22.04's) you can also download `ytm-rs-<version>-linux-x86_64.AppImage`, make it executable (`chmod +x`) and run it. It uses your system's libraries, so it needs GTK 3, WebKitGTK 4.1 and the other libraries the installer would put in, and FUSE to start. It updates itself like the installed app: a new version downloads in the background and takes the AppImage file's place when the app closes, or at once with Restart to update. Where it can't replace the file (one that isn't yours, or in a folder you can't write to), it only says a new version is out and links to the new AppImage.
+On other x86-64 distributions with glibc 2.35 or newer (Ubuntu 22.04's) you can also download `ytm-rs-<version>-linux-x86_64.AppImage`, make it executable (`chmod +x`) and run it. It uses your system's libraries, so it needs GTK 3, WebKitGTK 4.1 and the other libraries the installer would put in, and FUSE to start. With automatic updates enabled, a new version downloads in the background and takes the AppImage file's place when the app closes, or at once with Restart to update. Where it can't replace the file (one that isn't yours, or in a folder you can't write to), it only says a new version is out and links to the new AppImage.
 
 Sign-ins are kept in your keyring (GNOME Keyring or KWallet). To uninstall, run `~/.local/lib/ytm-rs/install.sh --uninstall`.
 
@@ -152,12 +152,12 @@ Sign-ins are kept in your keyring (GNOME Keyring or KWallet). To uninstall, run 
 <details>
 <summary><b>Portable</b></summary>
 
-Every platform has a portable download that keeps its settings in a `data` folder beside the app and updates itself in place.
+Every platform has a portable download that keeps its settings in a `data` folder beside the app and supports optional in-place updates.
 
 | Platform | File | How to run |
 | --- | --- | --- |
 | Windows | `ytm-rs-portable-<version>.zip`, or `-arm64.zip` only on a Windows on ARM PC | Unzip anywhere and run `ytm-rs.exe`. It stays portable while `portable.txt` is beside it. |
-| macOS | `ytm-rs-portable-<version>-macos-aarch64.zip` or `-macos-x86_64.zip` | Unzip, run `xattr -dr com.apple.quarantine` on the folder, then open `ytm-rs.app`. Without that step macOS runs it from a read-only copy and it uses the normal data location. |
+| macOS | `ytm-rs-portable-<version>-macos-aarch64.zip` or `-macos-x86_64.zip` | Unzip and open `ytm-rs.app`. If Gatekeeper blocks the ad-hoc signed bundle, build locally. |
 | Linux | `ytm-rs-portable-<version>-linux-x86_64.tar.gz` | Extract anywhere and run `./ytm-rs`. |
 
 Sign-ins are still kept by the system (Credential Manager, Keychain or your keyring), so on another computer you sign in again. Opening jam links needs the installed app; in the portable one, type the code on the **Listen together** page.
@@ -184,7 +184,7 @@ Sign-ins are still kept by the system (Credential Manager, Keychain or your keyr
 You need the [Rust toolchain](https://rustup.rs/).
 
 ```sh
-git clone https://github.com/grapedjuice/ytm-rs.git
+git clone https://github.com/intpoln/ytm-rs.git
 cd ytm-rs
 ```
 
@@ -194,7 +194,7 @@ cd ytm-rs
 Install the MSVC C++ build tools, then:
 
 ```powershell
-cargo build --release
+cargo build --release --locked
 ```
 
 The app is at `target\release\ytm-rs.exe`.
@@ -207,7 +207,7 @@ The app is at `target\release\ytm-rs.exe`.
 ```sh
 sudo apt install build-essential pkg-config libssl-dev libasound2-dev libgtk-3-dev \
   libwebkit2gtk-4.1-dev libxdo-dev libayatana-appindicator3-dev libdbus-1-dev
-cargo build --release
+cargo build --release --locked
 ```
 
 The app is at `target/release/ytm-rs`.
@@ -220,7 +220,7 @@ The app is at `target/release/ytm-rs`.
 Install the Xcode command line tools (`xcode-select --install`), then build and wrap it in an app bundle:
 
 ```sh
-cargo build --release
+cargo build --release --locked
 sh macos/bundle.sh target/release/ytm-rs "$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)" target/release
 ```
 
@@ -237,7 +237,8 @@ The relay in `server/` is a separate Cloudflare Worker, also in Rust ([workers-r
 - The interface and audio playback are native. Google and Spotify sign-in and lyrics verification open temporary system webview windows (WebView2 on Windows).
 - Lyrics come from the providers Better Lyrics uses (Better Lyrics, Unison, Musixmatch, LRCLib and others), so availability depends on the track. Translations come from the lyrics when included, otherwise from Unison or Google Translate; machine translations and romanization can be rough.
 - The first song after launch can take about 5 seconds to start while the app prepares YouTube's player. After that, songs start instantly.
-- Premium-only and age-restricted songs play through your signed-in account. With YouTube Premium they play natively; without it, age-restricted songs fall back to `yt-dlp`, which uses Node.js. If Node.js isn't installed, ytm-rs downloads it once (about 35 MB) the first time it's needed.
+- The built-in player handles supported signed-in streams, including Premium playback. Some age-restricted tracks need an external fallback. Set `YTM_ALLOW_EXTERNAL_HELPERS=1` when starting the app to allow it to download and run yt-dlp and, if needed, a JavaScript runtime. This gives the yt-dlp process access to your YouTube session for that request.
+- On Windows, Google sign-in follows WebView2's device-bound session policy. Google may ask you to sign in again when the native player's session expires.
 - No audio goes through the Listen together relay. It only passes along what's playing and where; every listener streams the song from YouTube Music themselves.
 - Themes are native translations of CSS themes, so some details differ from the originals. Fonts that can't be redistributed (SF Pro, Spotify's) are replaced with the closest open fonts.
 - ytm-rs is an unofficial client. Changes to YouTube Music or third-party services can affect playback, sign-in or lyrics.

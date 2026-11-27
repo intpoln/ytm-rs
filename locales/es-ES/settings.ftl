@@ -23,7 +23,7 @@ settings-clear = Borrar
 ## Account
 
 settings-signed-in-desc = Sesión iniciada con Google. Tu feed de inicio, biblioteca y Me gusta vienen de esta cuenta. Guardados cifrados en el Administrador de credenciales de Windows.
-settings-signed-in-desc-system = Sesión iniciada con Google. Tu feed de inicio, biblioteca y Me gusta vienen de esta cuenta. Guardados en el llavero del sistema o, si no se puede usar, en un archivo que solo tú puedes leer.
+settings-signed-in-desc-system = Sesión iniciada con Google. Tu feed de inicio, biblioteca y Me gusta vienen de esta cuenta. Guardados en el llavero del sistema.
 settings-sign-out = Cerrar sesión
 settings-channel = Canal
 settings-channel-desc = Tu cuenta de Google y cada canal de YouTube que gestiona tienen su propia biblioteca, Me gusta, historial y recomendaciones.
@@ -383,7 +383,7 @@ settings-address = Dirección
 settings-saved = Guardado
 settings-save = Guardar
 settings-proxy-password-note = Una contraseña en la dirección se guarda en el Administrador de credenciales de Windows.
-settings-proxy-password-note-system = Una contraseña en la dirección se guarda en el llavero del sistema o, si no se puede usar, en un archivo que solo tú puedes leer.
+settings-proxy-password-note-system = Una contraseña en la dirección se guarda en el llavero del sistema.
 settings-checking = Comprobando…
 settings-proxy-test-desc = Comprueba que YouTube Music responde con este ajuste.
 settings-test-connection = Probar conexión

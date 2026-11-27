@@ -358,7 +358,7 @@ impl App {
             _ => self.update_checked.map_or(8.0, |t| t + 6.0 * 3600.0),
         };
         let due = now >= next && !matches!(u.state(), State::Ready { .. });
-        let enabled = self.auto_update && updatable() && dev_var("YTM_BACKGROUND").is_none_or(|_| dev_var("YTM_UPDATE_FORCE").is_some() || dev_var("YTM_UPDATE_FEED").is_some());
+        let enabled = self.auto_update && updatable() && dev_var("YTM_BACKGROUND").is_none_or(|_| dev_var("YTM_UPDATE_FORCE").is_some());
         if enabled && due {
             self.update_checked = Some(now);
             u.check();

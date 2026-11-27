@@ -23,7 +23,7 @@ settings-clear = مسح
 ## Account
 
 settings-signed-in-desc = تم تسجيل الدخول باستخدام Google. تأتي خلاصتك الرئيسية ومكتبتك وإعجاباتك من هذا الحساب. تُحفظ البيانات مشفّرة في Windows Credential Manager.
-settings-signed-in-desc-system = تم تسجيل الدخول باستخدام Google. تأتي خلاصتك الرئيسية ومكتبتك وإعجاباتك من هذا الحساب. تُحفظ في حلقة مفاتيح النظام، أو في ملف لا يقرأه سواك إذا تعذّر استخدامها.
+settings-signed-in-desc-system = تم تسجيل الدخول باستخدام Google. تأتي خلاصتك الرئيسية ومكتبتك وإعجاباتك من هذا الحساب. تُحفظ في حلقة مفاتيح النظام.
 settings-sign-out = تسجيل الخروج
 settings-channel = القناة
 settings-channel-desc = يمتلك حساب Google الخاص بك وكل قناة على YouTube يديرها مكتبةً وإعجاباتٍ وسجلًا وتوصياتٍ خاصة بها.
@@ -383,7 +383,7 @@ settings-address = العنوان
 settings-saved = تم الحفظ
 settings-save = حفظ
 settings-proxy-password-note = يتم حفظ كلمة المرور الموجودة في العنوان في مدير بيانات اعتماد Windows.
-settings-proxy-password-note-system = كلمة المرور في العنوان تُحفظ في حلقة مفاتيح النظام، أو في ملف لا يقرأه سواك إذا تعذّر استخدامها.
+settings-proxy-password-note-system = كلمة المرور في العنوان تُحفظ في حلقة مفاتيح النظام.
 settings-checking = جارٍ التحقق…
 settings-proxy-test-desc = يتحقق من استجابة YouTube Music عبر هذا الإعداد.
 settings-test-connection = اختبار الاتصال

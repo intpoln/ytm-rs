@@ -23,7 +23,7 @@ settings-clear = Очистить
 ## Account
 
 settings-signed-in-desc = Выполнен вход через Google. Лента, медиатека и лайки загружаются из этого аккаунта. Данные входа хранятся в зашифрованном виде в диспетчере учётных данных Windows.
-settings-signed-in-desc-system = Выполнен вход через Google. Лента, медиатека и лайки загружаются из этого аккаунта. Данные входа хранятся в связке ключей системы или, если ей нельзя воспользоваться, в файле, который можете читать только вы.
+settings-signed-in-desc-system = Выполнен вход через Google. Лента, медиатека и лайки загружаются из этого аккаунта. Данные входа хранятся в связке ключей системы.
 settings-sign-out = Выйти
 settings-channel = Канал
 settings-channel-desc = У аккаунта Google и каждого связанного с ним канала YouTube свои медиатека, лайки, история и рекомендации.
@@ -383,7 +383,7 @@ settings-address = Адрес
 settings-saved = Сохранено
 settings-save = Сохранить
 settings-proxy-password-note = Пароль из адреса сохраняется в диспетчере учётных данных Windows.
-settings-proxy-password-note-system = Пароль из адреса хранится в связке ключей системы или, если ей нельзя воспользоваться, в файле, который можете читать только вы.
+settings-proxy-password-note-system = Пароль из адреса хранится в связке ключей системы.
 settings-checking = Проверка…
 settings-proxy-test-desc = Проверяет, отвечает ли YouTube Music с этой настройкой.
 settings-test-connection = Проверить соединение

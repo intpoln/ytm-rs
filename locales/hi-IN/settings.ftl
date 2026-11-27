@@ -23,7 +23,7 @@ settings-clear = साफ़ करें
 ## Account
 
 settings-signed-in-desc = Google के साथ साइन इन किया गया। आपका होम फ़ीड, लाइब्रेरी और लाइक इस खाते से आते हैं। Windows क्रेडेंशियल मैनेजर में एन्क्रिप्टेड सहेजा गया।
-settings-signed-in-desc-system = Google के साथ साइन इन किया गया। आपका होम फ़ीड, लाइब्रेरी और लाइक इस खाते से आते हैं। सिस्टम की कीरिंग में सहेजे गए, या अगर उसका इस्तेमाल न हो सके तो एक ऐसी फ़ाइल में जिसे सिर्फ़ आप पढ़ सकते हैं।
+settings-signed-in-desc-system = Google के साथ साइन इन किया गया। आपका होम फ़ीड, लाइब्रेरी और लाइक इस खाते से आते हैं। सिस्टम की कीरिंग में सहेजे गए।
 settings-sign-out = साइन आउट करें
 settings-channel = चैनल
 settings-channel-desc = आपके Google खाते और उसके द्वारा प्रबंधित प्रत्येक YouTube चैनल की अपनी लाइब्रेरी, पसंद, इतिहास और सिफारिशें हैं।
@@ -383,7 +383,7 @@ settings-address = पता
 settings-saved = सहेजा गया
 settings-save = सहेजें
 settings-proxy-password-note = पते में एक पासवर्ड Windows क्रेडेंशियल मैनेजर में रखा जाता है।
-settings-proxy-password-note-system = पते में एक पासवर्ड सिस्टम की कीरिंग में रखा जाता है, या अगर उसका इस्तेमाल न हो सके तो एक ऐसी फ़ाइल में जिसे सिर्फ़ आप पढ़ सकते हैं।
+settings-proxy-password-note-system = पते में एक पासवर्ड सिस्टम की कीरिंग में रखा जाता है।
 settings-checking = जाँच हो रही है...
 settings-proxy-test-desc = जाँचता है कि YouTube Music इस सेटिंग के माध्यम से उत्तर देता है या नहीं।
 settings-test-connection = परीक्षण कनेक्शन

@@ -737,6 +737,10 @@ impl App {
                 }
             }
             Resp::LoggedIn(v) => self.on_logged_in(v, now),
+            Resp::TemporarySignIn => {
+                self.on_logged_in(true, now);
+                self.toast(crate::tr!("status-temporary-sign-in"));
+            }
             // Only what the page was waiting for says why it failed, not some other request.
             Resp::Error(e) => {
                 if self.page_waiting() {

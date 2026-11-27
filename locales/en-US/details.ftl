@@ -23,6 +23,7 @@ backend-signed-out = YouTube Music signed this session out; sign in again
 # { $status } is an HTTP status code, like 500; { $message } is what YouTube Music said, as it said it.
 backend-http-status = YouTube Music returned HTTP { $status }
 backend-http-status-message = YouTube Music returned HTTP { $status }: { $message }
+status-temporary-sign-in = Signed in for this session. Unlock or enable the system credential store to save your sign-in.
 backend-session-expired = Your YouTube sign-in expired. Sign in again to get your library back.
 backend-empty-download = “{ $title }” has no songs to download
 backend-rating = Song rating

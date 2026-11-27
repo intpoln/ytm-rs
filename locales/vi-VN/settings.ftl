@@ -23,7 +23,7 @@ settings-clear = Xóa
 ## Account
 
 settings-signed-in-desc = Đã đăng nhập bằng Google. Nguồn cấp dữ liệu trang chủ, thư viện và lượt thích của bạn đến từ tài khoản này. Đã lưu mã hóa trong Trình quản lý thông tin xác thực Windows.
-settings-signed-in-desc-system = Đã đăng nhập bằng Google. Nguồn cấp dữ liệu trang chủ, thư viện và lượt thích của bạn đến từ tài khoản này. Được lưu trong vòng khóa của hệ thống, hoặc nếu không dùng được thì trong một tệp chỉ bạn đọc được.
+settings-signed-in-desc-system = Đã đăng nhập bằng Google. Nguồn cấp dữ liệu trang chủ, thư viện và lượt thích của bạn đến từ tài khoản này. Được lưu trong vòng khóa của hệ thống.
 settings-sign-out = Đăng xuất
 settings-channel = Kênh
 settings-channel-desc = Tài khoản Google của bạn và mỗi kênh YouTube mà tài khoản này quản lý đều có thư viện, lượt thích, lịch sử và đề xuất riêng.
@@ -383,7 +383,7 @@ settings-address = Địa chỉ
 settings-saved = Đã lưu
 settings-save = Lưu
 settings-proxy-password-note = Mật khẩu trong địa chỉ được lưu trong Trình quản lý thông tin xác thực Windows.
-settings-proxy-password-note-system = Mật khẩu trong địa chỉ được giữ trong vòng khóa của hệ thống, hoặc nếu không dùng được thì trong một tệp chỉ bạn đọc được.
+settings-proxy-password-note-system = Mật khẩu trong địa chỉ được giữ trong vòng khóa của hệ thống.
 settings-checking = Đang kiểm tra…
 settings-proxy-test-desc = Kiểm tra xem YouTube Music có trả lời thông qua cài đặt này không.
 settings-test-connection = Kiểm tra kết nối

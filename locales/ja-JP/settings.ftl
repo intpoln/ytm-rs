@@ -23,7 +23,7 @@ settings-clear = クリア
 ## Account
 
 settings-signed-in-desc = Google でログインしています。このアカウントのホーム フィード、ライブラリ、高評価が表示されます。ログイン情報は Windows 資格情報マネージャーに暗号化して保存されます。
-settings-signed-in-desc-system = Google でログインしています。このアカウントのホーム フィード、ライブラリ、高評価が表示されます。ログイン情報はシステムのキーリングに保存します。使えないときは、あなただけが読めるファイルに保存します。
+settings-signed-in-desc-system = Google でログインしています。このアカウントのホーム フィード、ライブラリ、高評価が表示されます。ログイン情報はシステムのキーリングに保存します。
 settings-sign-out = ログアウト
 settings-channel = チャンネル
 settings-channel-desc = Google アカウントと、そのアカウントで管理する各 YouTube チャンネルには、それぞれライブラリ、高評価、履歴、おすすめがあります。
@@ -383,7 +383,7 @@ settings-address = アドレス
 settings-saved = 保存済み
 settings-save = 保存
 settings-proxy-password-note = アドレスに含まれるパスワードは Windows 資格情報マネージャーに保存します。
-settings-proxy-password-note-system = アドレスに含まれるパスワードはシステムのキーリングに保存します。使えないときは、あなただけが読めるファイルに保存します。
+settings-proxy-password-note-system = アドレスに含まれるパスワードはシステムのキーリングに保存します。
 settings-checking = 確認中…
 settings-proxy-test-desc = この設定で YouTube Music から応答があるか確認します。
 settings-test-connection = 接続をテスト

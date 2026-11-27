@@ -23,7 +23,7 @@ settings-clear = Effacer
 ## Account
 
 settings-signed-in-desc = Connecté avec Google. L’accueil, la bibliothèque et les « J’aime » proviennent de ce compte. Les identifiants sont chiffrés dans le Gestionnaire d’identification Windows.
-settings-signed-in-desc-system = Connecté avec Google. L’accueil, la bibliothèque et les « J’aime » proviennent de ce compte. Les identifiants sont dans le trousseau du système ou, s’il ne peut pas être utilisé, dans un fichier que vous seul pouvez lire.
+settings-signed-in-desc-system = Connecté avec Google. L’accueil, la bibliothèque et les « J’aime » proviennent de ce compte. Les identifiants sont dans le trousseau du système.
 settings-sign-out = Se déconnecter
 settings-channel = Chaîne
 settings-channel-desc = Votre compte Google et chaque chaîne YouTube qu’il gère ont leur propre bibliothèque, leurs « J’aime », leur historique et leurs recommandations.
@@ -383,7 +383,7 @@ settings-address = Adresse
 settings-saved = Enregistré
 settings-save = Enregistrer
 settings-proxy-password-note = Si l’adresse contient un mot de passe, il est conservé dans le Gestionnaire d’identification Windows.
-settings-proxy-password-note-system = Si l’adresse contient un mot de passe, il est conservé dans le trousseau du système ou, s’il ne peut pas être utilisé, dans un fichier que vous seul pouvez lire.
+settings-proxy-password-note-system = Si l’adresse contient un mot de passe, il est conservé dans le trousseau du système.
 settings-checking = Vérification…
 settings-proxy-test-desc = Vérifie que YouTube Music répond avec ce réglage.
 settings-test-connection = Tester la connexion

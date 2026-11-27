@@ -479,7 +479,7 @@ void main(){
   }));
 
   /* ---------------- live GitHub data ---------------- */
-  const REPO = "grapedjuice/ytm-rs";
+  const REPO = "intpoln/ytm-rs";
   const cached = (key, url) => {
     try {
       const hit = JSON.parse(sessionStorage.getItem(key) || "null");
@@ -511,7 +511,7 @@ void main(){
     $$("[data-os-label]").forEach((el) => (el.textContent = `Download for ${name}`));
     $$(`[data-os="${os}"]`).forEach((el) => el.classList.add("is-yours"));
   }
-  cached("ytmrs-release", `https://api.github.com/repos/${REPO}/releases/latest`).then((rel) => {
+  cached(`release-${REPO}`, `https://api.github.com/repos/${REPO}/releases/latest`).then((rel) => {
     if (!rel || !rel.tag_name) return;
     $$("[data-version]").forEach((el) => (el.textContent = rel.tag_name));
     const assets = rel.assets || [];
@@ -522,7 +522,7 @@ void main(){
       linux: { x86: find(/^ytm-rs-[\d.]+-linux-x86_64\.tar\.gz$/i) },
     };
     const show = (os, file) => {
-      if (!file) return;
+      if (!file?.browser_download_url?.startsWith(`https://github.com/${REPO}/releases/download/`)) return;
       $$(`[data-os="${os}"]`).forEach((a) => (a.href = file.browser_download_url));
       $$(`[data-size="${os}"]`).forEach((el) => (el.textContent = `${(file.size / 1048576).toFixed(1)} MB`));
     };
@@ -536,7 +536,7 @@ void main(){
     }).catch(() => {});
     if (rel.published_at) {
       const d = new Date(rel.published_at);
-      $$("[data-date]").forEach((el) => (el.textContent = d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })));
+      $$("[data-date]").forEach((el) => (el.textContent = " · " + d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })));
     }
   }).catch(() => {});
 })();

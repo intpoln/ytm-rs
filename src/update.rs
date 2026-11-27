@@ -1,6 +1,6 @@
 //! Automatic updates from GitHub releases.
 //!
-//! The installed app (Inno Setup, per-user) checks the latest release at startup and
+//! With automatic updates enabled, the installed app (Inno Setup, per-user) checks the latest release at startup and
 //! every few hours, downloads a newer installer in the background, and runs it
 //! silently when the app closes, or right away when the user picks "Restart to
 //! update". The portable build (a `portable.txt` beside the exe) downloads the new
@@ -41,8 +41,7 @@
 //! Dev hooks: `YTM_UPDATE_FORCE=1` treats any build as installed; `YTM_UPDATE_AS=<ver>`
 //! pretends to be that version; `YTM_UPDATE_FLATPAK=1` (Linux) acts as a Flatpak;
 //! `YTM_UPDATE_DRYRUN=1` logs the install command
-//! instead of running it; `YTM_UPDATE_FEED=<url>` reads the release (or the list of
-//! releases) from there.
+//! instead of running it.
 //!
 //! GitHub's API allows 60 requests an hour without a token, shared by everyone on the
 //! same IP address (a VPN, a proxy, a carrier's NAT). `YTM_GITHUB_TOKEN` sends a token
@@ -59,9 +58,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+const ALL_RELEASES: &str = "https://api.github.com/repos/intpoln/ytm-rs/releases";
+pub const RELEASES: &str = "https://github.com/intpoln/ytm-rs/releases";
 
 /// The first argument of the staged helper (see [`apply_main`]).
 const APPLY_FLAG: &str = "--apply-update";
@@ -484,16 +482,26 @@ pub fn newer(a: &str, b: &str) -> bool {
     }
 }
 
-/// The release to update to from what the feed returned: a single release, or the
-/// list of them, from which the newest stable one, or on the nightly channel the newest
-/// stable or nightly one. Other prereleases (test builds) are never picked.
+/// Release tags are used in asset names and local paths. Accept only the numeric
+/// stable and nightly formats produced by the release workflow.
+fn valid_release_tag(tag: &str) -> bool {
+    let Some(version) = tag.strip_prefix('v') else { return false };
+    let numeric = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let (base, nightly) = version.split_once(NIGHTLY).map_or((version, None), |(b, n)| (b, Some(n)));
+    tag.len() <= 64 && base.split('.').count() == 3 && base.split('.').all(numeric) && nightly.is_none_or(|n| n.split('.').all(numeric))
+}
+
+/// The newest stable release, or the newest stable or nightly release on the nightly channel.
 fn pick_release(feed: serde_json::Value, nightly: bool) -> Option<serde_json::Value> {
-    let serde_json::Value::Array(list) = feed else { return Some(feed) };
-    let tag = |r: &serde_json::Value| r["tag_name"].as_str().unwrap_or_default().to_owned();
+    let serde_json::Value::Array(list) = feed else { return None };
+    fn tag(r: &serde_json::Value) -> &str {
+        r["tag_name"].as_str().unwrap_or_default()
+    }
     list.into_iter()
+        .filter(|r| valid_release_tag(tag(r)))
         .filter(|r| !r["draft"].as_bool().unwrap_or(false))
-        .filter(|r| if r["prerelease"].as_bool().unwrap_or(false) { nightly && is_nightly(&tag(r)) } else { true })
-        .reduce(|best, r| if newer(&tag(&r), &tag(&best)) { r } else { best })
+        .filter(|r| if is_nightly(tag(r)) { nightly } else { !r["prerelease"].as_bool().unwrap_or(false) })
+        .reduce(|best, r| if newer(tag(&r), tag(&best)) { r } else { best })
 }
 
 /// Whether `tag` is the one to install over `current`: newer, or on the stable channel,
@@ -560,7 +568,8 @@ impl Updater {
         std::thread::spawn(move || {
             let fetch = async {
                 let http = client()?;
-                let release: serde_json::Value = github_api(&http, &format!("{BY_TAG}{version}")).await?.json().await?;
+                anyhow::ensure!(valid_release_tag(&format!("v{version}")), "invalid release version");
+                let release: serde_json::Value = github_api(&http, &format!("{ALL_RELEASES}/tags/v{version}")).await?.json().await?;
                 anyhow::Ok(release["body"].as_str().map(str::to_owned))
             };
             let body = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
@@ -654,11 +663,9 @@ impl Updater {
 
     async fn run(&self, nightly: bool) -> anyhow::Result<State> {
         let http = client()?;
-        // The list, on stable too: GitHub's latest release is the one copies before 2.0.3
-        // read, so it can stay the 2.0.3 that brings 2.0.2 back to 0.x while 0.x goes on.
-        let feed = std::env::var("YTM_UPDATE_FEED").unwrap_or_else(|_| format!("{ALL_RELEASES}?per_page=30"));
-        let feed: serde_json::Value = github_api(&http, &feed).await?.json().await?;
-        let release = pick_release(feed, nightly).ok_or_else(|| anyhow::anyhow!("no releases found"))?;
+        let feed: serde_json::Value = github_api(&http, &format!("{ALL_RELEASES}?per_page=30")).await?.json().await?;
+        anyhow::ensure!(feed.is_array(), "invalid release list");
+        let Some(release) = pick_release(feed, nightly) else { return Ok(State::UpToDate) };
         let tag = release["tag_name"].as_str().unwrap_or_default();
         if let Some(body) = release["body"].as_str() {
             self.notes.lock().unwrap().insert(tag.trim_start_matches('v').to_owned(), Some(body.to_owned()));
@@ -683,11 +690,12 @@ impl Updater {
             log::info!("update: release {tag} has no {want} yet");
             return Ok(State::UpToDate);
         };
-        let url = asset["browser_download_url"].as_str().ok_or_else(|| anyhow::anyhow!("asset has no URL"))?;
+        let url = format!("{RELEASES}/download/{tag}/{want}");
         if packaged() {
             log::info!("update: {version} is out");
-            return Ok(State::Available { version, url: url.to_owned() });
+            return Ok(State::Available { version, url });
         }
+        let sum = asset_sha256(asset).ok_or_else(|| anyhow::anyhow!("release {tag} has no valid SHA-256 for {want}"))?;
         let size = asset["size"].as_u64().unwrap_or(0);
         std::fs::create_dir_all(&self.dir)?;
         let path = self.dir.join(&want);
@@ -718,15 +726,10 @@ impl Updater {
         }
         // Against the hash GitHub's API gives for the asset, a download kept from an
         // earlier check too: the right size doesn't say the file is the release's.
-        match asset_sha256(asset) {
-            Some(sum) => {
-                let got = file_sha256(&path)?;
-                if got != sum {
-                    let _ = std::fs::remove_file(&path);
-                    anyhow::bail!("{want}'s SHA-256 is {got}, not {sum}");
-                }
-            }
-            None => log::warn!("update: release {tag} gives no SHA-256 for {want}, so it isn't checked"),
+        let got = file_sha256(&path)?;
+        if got != sum {
+            let _ = std::fs::remove_file(&path);
+            anyhow::bail!("{want}'s SHA-256 is {got}, not {sum}");
         }
         // Old downloads are no longer needed.
         if let Ok(rd) = std::fs::read_dir(&self.dir) {
@@ -979,7 +982,8 @@ fn unzip_exe(zip: &Path, dir: &Path) -> anyhow::Result<PathBuf> {
 /// A release asset's SHA-256 as GitHub's API gives it (`"digest": "sha256:<hex>"`), in
 /// lowercase hex.
 pub(crate) fn asset_sha256(asset: &serde_json::Value) -> Option<String> {
-    asset["digest"].as_str()?.strip_prefix("sha256:").map(str::to_ascii_lowercase)
+    let hex = asset["digest"].as_str()?.strip_prefix("sha256:")?;
+    (hex.len() == 64 && hex.bytes().all(|b| b.is_ascii_hexdigit())).then(|| hex.to_ascii_lowercase())
 }
 
 fn file_sha256(path: &Path) -> std::io::Result<String> {
@@ -1055,7 +1059,7 @@ fn client() -> anyhow::Result<reqwest::Client> {
 
 #[cfg(test)]
 mod tests {
-    use super::{asset_sha256, deb_version, file_sha256, in_flatpak, newer, pacman_package, pick_release, rate_limit_wait, wanted};
+    use super::{asset_sha256, deb_version, file_sha256, in_flatpak, newer, pacman_package, pick_release, rate_limit_wait, valid_release_tag, wanted};
     use reqwest::{StatusCode, header::HeaderMap};
     use serde_json::json;
     use std::time::{Duration, UNIX_EPOCH};
@@ -1085,6 +1089,8 @@ mod tests {
         // Releases from before GitHub hashed assets, and another kind of hash.
         assert_eq!(asset_sha256(&json!({ "digest": null })), None);
         assert_eq!(asset_sha256(&json!({ "digest": "sha512:00" })), None);
+        assert_eq!(asset_sha256(&json!({ "digest": "sha256:abc" })), None);
+        assert_eq!(asset_sha256(&json!({ "digest": format!("sha256:{}", "g".repeat(64)) })), None);
         let file = std::env::temp_dir().join(format!("ytm-update-sum-{}", std::process::id()));
         std::fs::write(&file, "abc").unwrap();
         assert_eq!(file_sha256(&file).unwrap(), abc);
@@ -1209,6 +1215,13 @@ name=io.github.grapedjuice.ytm-rs
 
     #[test]
     fn channels() {
+        for tag in ["v0.4.1", "v0.4.1-nightly.20261127.2"] {
+            assert!(valid_release_tag(tag));
+        }
+        for tag in ["v", "v1.2.3/", "v1.2.3-nightly.1/2", "v1.2.3-nightly.", "v1.2.3?"] {
+            assert!(!valid_release_tag(tag));
+        }
+        assert!(pick_release(json!([release("v8.1.2/", false)]), false).is_none());
         let none = feed(&[]);
         // Stable never offers a nightly, a test build or a draft, nor goes back to 2.0.x.
         assert_eq!(pick_release(none.clone(), false).unwrap()["tag_name"], "v0.4.0");

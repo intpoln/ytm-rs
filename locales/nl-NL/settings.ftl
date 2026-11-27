@@ -23,7 +23,7 @@ settings-clear = Wissen
 ## Account
 
 settings-signed-in-desc = Ingelogd met Google. Je startfeed, bibliotheek en likes komen van dit account. Je aanmeldgegevens worden versleuteld opgeslagen in Windows Referentiebeheer.
-settings-signed-in-desc-system = Ingelogd met Google. Je startfeed, bibliotheek en likes komen van dit account. Je aanmeldgegevens staan in de sleutelbos van het systeem of, als die niet te gebruiken is, in een bestand dat alleen jij kunt lezen.
+settings-signed-in-desc-system = Ingelogd met Google. Je startfeed, bibliotheek en likes komen van dit account. Je aanmeldgegevens staan in de sleutelbos van het systeem.
 settings-sign-out = Uitloggen
 settings-channel = Kanaal
 settings-channel-desc = Je Google-account en elk YouTube-kanaal dat het beheert, hebben een eigen bibliotheek, likes, geschiedenis en aanbevelingen.
@@ -383,7 +383,7 @@ settings-address = Adres
 settings-saved = Opgeslagen
 settings-save = Opslaan
 settings-proxy-password-note = Een wachtwoord in het adres wordt opgeslagen in Windows Referentiebeheer.
-settings-proxy-password-note-system = Een wachtwoord in het adres wordt bewaard in de sleutelbos van het systeem of, als die niet te gebruiken is, in een bestand dat alleen jij kunt lezen.
+settings-proxy-password-note-system = Een wachtwoord in het adres wordt bewaard in de sleutelbos van het systeem.
 settings-checking = Controleren…
 settings-proxy-test-desc = Controleert of YouTube Music met deze instelling antwoordt.
 settings-test-connection = Verbinding testen

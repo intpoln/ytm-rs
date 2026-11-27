@@ -23,7 +23,7 @@ settings-clear = Cancella
 ## Account
 
 settings-signed-in-desc = Hai effettuato l’accesso con Google. Il feed della home, la raccolta e i «Mi piace» provengono da questo account. I dati di accesso sono cifrati in Gestione credenziali di Windows.
-settings-signed-in-desc-system = Hai effettuato l’accesso con Google. Il feed della home, la raccolta e i «Mi piace» provengono da questo account. I dati di accesso sono nel portachiavi di sistema o, se non si può usare, in un file che solo tu puoi leggere.
+settings-signed-in-desc-system = Hai effettuato l’accesso con Google. Il feed della home, la raccolta e i «Mi piace» provengono da questo account. I dati di accesso sono nel portachiavi di sistema.
 settings-sign-out = Esci
 settings-channel = Canale
 settings-channel-desc = Il tuo account Google e ogni canale YouTube che gestisce hanno raccolta, «Mi piace», cronologia e suggerimenti propri.
@@ -383,7 +383,7 @@ settings-address = Indirizzo
 settings-saved = Salvato
 settings-save = Salva
 settings-proxy-password-note = Se l’indirizzo include una password, viene salvata in Gestione credenziali di Windows.
-settings-proxy-password-note-system = Se l’indirizzo include una password, viene salvata nel portachiavi di sistema o, se non si può usare, in un file che solo tu puoi leggere.
+settings-proxy-password-note-system = Se l’indirizzo include una password, viene salvata nel portachiavi di sistema.
 settings-checking = Verifica in corso…
 settings-proxy-test-desc = Verifica che YouTube Music risponda con questa impostazione.
 settings-test-connection = Prova la connessione

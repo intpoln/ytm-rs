@@ -49,7 +49,7 @@ pkgver=0.0.0
 pkgrel=1
 pkgdesc='Native YouTube Music client'
 arch=('x86_64')
-url='https://github.com/grapedjuice/ytm-rs'
+url='https://github.com/intpoln/ytm-rs'
 license=('GPL-3.0-only')
 # The libraries it links. The tray's appindicator is loaded at run time.
 # libssl.so and libcrypto.so: makepkg turns them into the major version the app was

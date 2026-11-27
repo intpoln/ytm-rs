@@ -179,6 +179,28 @@ pub fn http() -> reqwest::Client {
 }
 
 fn build_for(n: u32) -> reqwest::Client {
+    http_builder_for(n).build().unwrap_or_default()
+}
+
+/// Requests carrying account credentials to an endpoint supplied in a service response.
+/// Use the current proxy circuit, and let the caller validate every destination.
+pub fn credential_http() -> reqwest::Result<reqwest::Client> {
+    http_builder_for(CIRCUIT.load(std::sync::atomic::Ordering::Relaxed))
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+}
+
+pub fn credential_url(raw: &str, hosts: &[&str]) -> anyhow::Result<url::Url> {
+    let url = url::Url::parse(raw)?;
+    anyhow::ensure!(
+        url.scheme() == "https" && url.port().is_none() && url.username().is_empty() && url.password().is_none()
+            && url.host_str().is_some_and(|host| hosts.contains(&host)),
+        "unexpected destination for an authenticated request"
+    );
+    Ok(url)
+}
+
+fn http_builder_for(n: u32) -> reqwest::ClientBuilder {
     let b = match (n, active().resolve()) {
         (1.., Some(mut p)) => {
             let _ = p.set_username(&format!("ytm-rs-{n}"));
@@ -192,8 +214,6 @@ fn build_for(n: u32) -> reqwest::Client {
         // A server that stops sending mid-response; streams have their own, tighter check.
         .read_timeout(Duration::from_secs(30))
         .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36")
-        .build()
-        .unwrap_or_default()
 }
 
 /// Whether the proxy can be asked for another exit: a SOCKS proxy without a sign-in
@@ -341,27 +361,24 @@ async fn relay_one(client: &mut TcpStream) -> anyhow::Result<()> {
 /// custom proxy, or none at all, needs saying. (Chromium takes no password here: an
 /// authenticated proxy asks for it in the window.) WebKitGTK goes by the desktop's
 /// proxy settings, which outside GNOME and KDE are usually none: it's told whichever
-/// proxy is in effect. `unbound`: no device-bound sessions (see `login::run`).
-pub fn webview(b: wry::WebViewBuilder<'_>, unbound: bool) -> wry::WebViewBuilder<'_> {
+/// proxy is in effect.
+pub fn webview(b: wry::WebViewBuilder<'_>) -> wry::WebViewBuilder<'_> {
     #[cfg(windows)]
-    {
+    let b = {
         use wry::WebViewBuilderExtWindows;
-        // wry's own defaults, which these arguments replace.
-        const DEFAULT: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
-        let features = if unbound { format!("{DEFAULT},DeviceBoundSessions,EnableBoundSessionCredentials") } else { DEFAULT.to_owned() };
-        match (active(), active().resolve()) {
-            (Setting::Off, _) => return b.with_additional_browser_args(format!("{features} --no-proxy-server")),
+        // Override wry's defaults so SmartScreen and device-bound sessions follow WebView2 policy.
+        const UI_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI";
+        let args = match (active(), active().resolve()) {
+            (Setting::Off, _) => format!("{UI_ARGS} --no-proxy-server"),
             (Setting::Custom(_), Some(p)) => {
                 let scheme = if p.scheme().starts_with("socks") { "socks5" } else { p.scheme() };
                 let (host, port) = (p.host_str().unwrap_or_default(), p.port_or_known_default().unwrap_or(8080));
-                return b.with_additional_browser_args(format!("{features} --proxy-server={scheme}://{host}:{port}"));
+                format!("{UI_ARGS} --proxy-server={scheme}://{host}:{port}")
             }
-            _ if unbound => return b.with_additional_browser_args(features),
-            _ => {}
-        }
-    }
-    #[cfg(not(windows))]
-    let _ = unbound;
+            _ => UI_ARGS.to_owned(),
+        };
+        b.with_additional_browser_args(args)
+    };
     #[cfg(target_os = "linux")]
     if let Some(p) = webkit_proxy() {
         let endpoint = wry::ProxyEndpoint { host: p.host_str().unwrap_or_default().to_owned(), port: p.port_or_known_default().unwrap_or(8080).to_string() };
@@ -579,6 +596,16 @@ fn plain(e: reqwest::Error, proxy: Option<&url::Url>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn credentials_require_an_approved_https_origin() {
+        let hosts = &["music.youtube.com"];
+        assert!(credential_url("https://music.youtube.com:443/api/stats/playback", hosts).is_ok());
+        for url in ["http://music.youtube.com/", "https://music.youtube.com:8080/", "https://music.youtube.com.example.org/",
+                    "https://user@music.youtube.com/", "https://example.org/", "/api/stats/playback"] {
+            assert!(credential_url(url, hosts).is_err());
+        }
+    }
 
     #[test]
     fn parses_proxy_addresses() {

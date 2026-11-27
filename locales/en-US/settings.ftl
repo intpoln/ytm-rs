@@ -37,7 +37,7 @@ settings-restart-to-apply = Restart to apply
 ## Account
 
 settings-signed-in-desc = Signed in with Google. Your home feed, library and likes come from this account. Saved encrypted in Windows Credential Manager.
-settings-signed-in-desc-system = Signed in with Google. Your home feed, library and likes come from this account. Saved in the system's keyring, or, if it can't be used, in a file only you can read.
+settings-signed-in-desc-system = Signed in with Google. Your home feed, library and likes come from this account. Saved in the system's keyring.
 settings-sign-out = Sign out
 settings-channel = Channel
 settings-channel-desc = Your Google account and each YouTube channel it manages have their own library, likes, history and recommendations.
@@ -438,7 +438,7 @@ settings-address = Address
 settings-saved = Saved
 settings-save = Save
 settings-proxy-password-note = A password in the address is kept in Windows Credential Manager.
-settings-proxy-password-note-system = A password in the address is kept in the system's keyring, or, if it can't be used, in a file only you can read.
+settings-proxy-password-note-system = A password in the address is kept in the system's keyring.
 settings-checking = Checking…
 settings-proxy-test-desc = Checks that YouTube Music answers through this setting.
 settings-test-connection = Test connection

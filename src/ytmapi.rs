@@ -486,8 +486,9 @@ impl Api {
 
     /// GET `url` as the signed-in account, the way the web player sends its stats pings.
     pub async fn get_signed_in(&self, url: &str, query: &[(&str, &str)]) -> anyhow::Result<()> {
+        let url = crate::proxy::credential_url(url, &["www.youtube.com", "music.youtube.com", "youtube.com"])?;
         let account = self.account().ok_or_else(|| anyhow::anyhow!("sign in first"))?;
-        let req = crate::proxy::http()
+        let req = crate::proxy::credential_http()?
             .get(url)
             .query(query)
             .header("User-Agent", webmusic::UA)
@@ -495,9 +496,9 @@ impl Api {
             .header("X-Origin", ORIGIN)
             .header("Referer", ORIGIN)
             .timeout(Duration::from_secs(15));
-        let resp = account.sign(req, ORIGIN)?.send().await?;
+        let resp = account.sign(req, ORIGIN)?.send().await.map_err(reqwest::Error::without_url)?;
+        anyhow::ensure!(resp.status().is_success(), "playback report returned HTTP {}", resp.status());
         self.keep(&account, resp.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()));
-        resp.error_for_status()?;
         Ok(())
     }
 

@@ -236,9 +236,14 @@ impl Client {
 
     async fn web_api_playlists(&self) -> Result<Vec<Entry>> {
         let mut out = Vec::new();
+        let http = crate::proxy::credential_http()?;
         let mut url = Some("https://api.spotify.com/v1/me/playlists?limit=50".to_owned());
         while let Some(u) = url.take() {
-            let page: Value = self.http.get(&u).bearer_auth(&self.access_token).send().await?.error_for_status()?.json().await?;
+            let endpoint = crate::proxy::credential_url(&u, &["api.spotify.com"])?;
+            let response = http.get(endpoint).header("User-Agent", UA).bearer_auth(&self.access_token)
+                .timeout(std::time::Duration::from_secs(20)).send().await?;
+            ensure!(response.status().is_success(), "Spotify playlists returned HTTP {}", response.status());
+            let page: Value = response.json().await?;
             for p in page["items"].as_array().into_iter().flatten() {
                 let (Some(id), Some(name)) = (p["id"].as_str(), p["name"].as_str()) else { continue };
                 out.push(Entry {

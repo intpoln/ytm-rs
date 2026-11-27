@@ -1,16 +1,12 @@
 #!/bin/sh
 # Install ytm-rs for this user: the app in ~/.local/lib/ytm-rs, a `ytm-rs` command in
-# ~/.local/bin, and a menu entry with its icon. Installed this way, the app updates
-# itself. Libraries it needs that are missing get installed with the system's package
-# manager (that step asks for your password).
+# ~/.local/bin, and a menu entry with its icon.
 #
-# Run it from the extracted download, or straight from the web, which fetches the
-# latest release first:
-#   curl -fsSL https://raw.githubusercontent.com/grapedjuice/ytm-rs/main/linux/install.sh | sh
-# `install.sh --uninstall` removes it again.
+# From a reviewed checkout: sh linux/install.sh [release-tag].
+# Needs curl, jq, sha256sum and tar. Use --uninstall to remove the app.
 set -e
 
-repo=grapedjuice/ytm-rs
+repo=intpoln/ytm-rs
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 lib=$HOME/.local/lib/ytm-rs
 bin=$HOME/.local/bin
@@ -22,7 +18,7 @@ refresh() {
     gtk-update-icon-cache -q -t "$data/icons/hicolor" 2>/dev/null || true
 }
 
-if [ "$1" = "--uninstall" ]; then
+if [ "$#" = 1 ] && [ "$1" = "--uninstall" ]; then
     rm -rf "$lib"
     rm -f "$desktop" "$icon"
     [ -L "$bin/ytm-rs" ] && rm -f "$bin/ytm-rs"
@@ -31,18 +27,52 @@ if [ "$1" = "--uninstall" ]; then
     exit 0
 fi
 
-# The files to install: beside this script, or (run from the web) the latest release.
-here=$(cd "$(dirname "$0")" 2>/dev/null && pwd || true)
-if [ ! -f "$here/ytm-rs" ]; then
-    arch=$(uname -m)
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    url=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest" | grep -o "https://[^\"]*/ytm-rs-[0-9][^\"/]*-linux-$arch\.tar\.gz" | head -n 1)
-    [ -n "$url" ] || { echo "No Linux $arch download in the latest release."; exit 1; }
-    echo "Downloading $(basename "$url")"
-    curl -fL# "$url" | tar -xz -C "$tmp"
-    here=$(dirname "$(find "$tmp" -name ytm-rs -type f | head -n 1)")
+# Read the fork's release metadata and verify the exact archive before extracting
+# any files. The caller can pin a release or choose the latest stable one.
+fail() {
+    echo "$*" >&2
+    exit 1
+}
+valid_tag() {
+    jq -en --arg tag "$1" '$tag | test("\\Av[0-9]+\\.[0-9]+\\.[0-9]+(-nightly\\.[0-9]+(\\.[0-9]+)?)?\\z")' >/dev/null
+}
+fetch() {
+    curl -q --proto '=https' --proto-redir '=https' -fsSL --retry 2 --connect-timeout 15 --max-time 300 "$1" -o "$2"
+}
+
+[ "$#" -le 1 ] || fail "Usage: $0 [release-tag | --uninstall]"
+for tool in curl jq sha256sum tar; do
+    command -v "$tool" >/dev/null || fail "Install $tool before running this installer."
+done
+feed=latest
+if [ "$#" = 1 ]; then
+    valid_tag "$1" || fail "Invalid release tag."
+    feed=tags/$1
 fi
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+fetch "https://api.github.com/repos/$repo/releases/$feed" "$tmp/release.json"
+tag=$(jq -er '.tag_name' "$tmp/release.json")
+valid_tag "$tag" || fail "Invalid tag in release metadata."
+[ "$feed" = latest ] || [ "$1" = "$tag" ] || fail "Release tag mismatch."
+dir=ytm-rs-${tag#v}-linux-$(uname -m)
+asset=$dir.tar.gz
+sum=$(jq -er --arg name "$asset" '
+    [.assets[] | select(.name == $name)] | select(length == 1) | .[0].digest
+    | strings | select(test("\\Asha256:[0-9a-f]{64}\\z")) | ltrimstr("sha256:")
+' "$tmp/release.json") || fail "No $asset with a SHA-256 digest in $tag."
+echo "Downloading $asset from $repo"
+fetch "https://github.com/$repo/releases/download/$tag/$asset" "$tmp/archive.tar.gz"
+(cd "$tmp" && printf '%s  archive.tar.gz\n' "$sum" | sha256sum -c -) || fail "Archive verification failed."
+
+# Write only the expected files into the private staging directory. tar's stdout
+# mode avoids creating archive-supplied paths and links in the filesystem.
+here=$tmp/files
+mkdir "$here"
+for file in ytm-rs install.sh ytm-rs.desktop ytm-rs.png; do
+    tar -xOzf "$tmp/archive.tar.gz" -- "$dir/$file" > "$here/$file"
+    [ -s "$here/$file" ] || fail "Missing file in release: $file"
+done
 
 mkdir -p "$lib" "$bin" "$data/applications" "$(dirname "$icon")"
 # Put the new binary next to the old one and rename it over, so a copy that's
@@ -60,19 +90,23 @@ refresh
 
 # Libraries: WebKitGTK (sign-in, lyrics), GTK, the tray's appindicator and ALSA. And
 # desktop-file-utils: browsers find the app for `ytm-rs://` links in its MIME cache.
-missing=$(ldd "$lib/ytm-rs" 2>/dev/null | awk '/not found/ { print $1 }' | tr '\n' ' ')
-command -v update-desktop-database >/dev/null || missing="${missing}desktop-file-utils "
-# (Loaded at run time, so ldd doesn't list it. ldconfig is in /sbin, off a user's PATH on Debian.)
+# Look up runtime libraries in the system cache without loading the new binary.
 ldconfig=$(command -v ldconfig || echo /sbin/ldconfig)
-appindicator=$("$ldconfig" -p 2>/dev/null | grep -c 'libayatana-appindicator3\|libappindicator3' || true)
-if [ "$appindicator" = 0 ]; then
-    missing="${missing}libayatana-appindicator3.so.1 (the tray icon) "
-fi
+libraries=$("$ldconfig" -p 2>/dev/null || true)
+missing=
+for libname in libwebkit2gtk-4.1.so.0 libgtk-3.so.0 libasound.so.2; do
+    case $libraries in
+        *"$libname "*) ;;
+        *) missing="$missing$libname " ;;
+    esac
+done
+case $libraries in
+    *libayatana-appindicator3.so*|*libappindicator3.so*) ;;
+    *) missing="${missing}libayatana-appindicator3.so.1 (the tray icon) " ;;
+esac
+command -v update-desktop-database >/dev/null || missing="${missing}desktop-file-utils "
 if [ -n "$missing" ]; then
-    sudo=""
-    [ "$(id -u)" = 0 ] || sudo=sudo
     echo "ytm-rs needs these, which aren't installed: $missing"
-    installed=1
     if [ -e /run/ostree-booted ] && command -v rpm-ostree >/dev/null; then
         # Fedora Atomic (Silverblue, Kinoite, Bazzite...): dnf can't change the system,
         # packages are layered on it with rpm-ostree, which takes a restart.
@@ -80,21 +114,16 @@ if [ -n "$missing" ]; then
         echo "  rpm-ostree install libayatana-appindicator-gtk3"
         echo "(The others come from webkit2gtk4.1, gtk3, alsa-lib and desktop-file-utils.)"
     elif command -v apt-get >/dev/null; then
-        $sudo apt-get install -y libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 libasound2 desktop-file-utils || installed=0
+        echo "Install them with: sudo apt-get install libwebkit2gtk-4.1-0 libgtk-3-0 libayatana-appindicator3-1 libasound2 desktop-file-utils"
     elif command -v dnf >/dev/null; then
-        $sudo dnf install -y webkit2gtk4.1 gtk3 libayatana-appindicator-gtk3 alsa-lib desktop-file-utils || installed=0
+        echo "Install them with: sudo dnf install webkit2gtk4.1 gtk3 libayatana-appindicator-gtk3 alsa-lib desktop-file-utils"
     elif command -v pacman >/dev/null; then
-        $sudo pacman -S --needed --noconfirm webkit2gtk-4.1 gtk3 libayatana-appindicator alsa-lib desktop-file-utils || installed=0
+        echo "Install them with: sudo pacman -S --needed webkit2gtk-4.1 gtk3 libayatana-appindicator alsa-lib desktop-file-utils"
     elif command -v zypper >/dev/null; then
-        $sudo zypper --non-interactive install libwebkit2gtk-4_1-0 libgtk-3-0 libayatana-appindicator3-1 alsa desktop-file-utils || installed=0
+        echo "Install them with: sudo zypper install libwebkit2gtk-4_1-0 libgtk-3-0 libayatana-appindicator3-1 alsa desktop-file-utils"
     else
-        installed=0
+        echo "Install the missing dependencies with your system package manager."
     fi
-    if [ "$installed" = 0 ]; then
-        echo "Couldn't install them: install them with your package manager, then open ytm-rs."
-    fi
-    # The MIME cache, now that update-desktop-database may be there.
-    refresh
 fi
 
 echo "ytm-rs is installed. Open YT Music from your app menu, or run ytm-rs."

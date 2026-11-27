@@ -4,11 +4,13 @@
 //! Deno, which it can't get the audio without; where neither is installed, with the
 //! Node fetched for it (`node`), and with QuickJS while that's on its way.
 //!
-//! yt-dlp is downloaded into the app's data folder on first use and refreshed
+//! With YTM_ALLOW_EXTERNAL_HELPERS=1, yt-dlp is downloaded into the app's data folder on first use and refreshed
 //! weekly; QuickJS likewise, only where there's no Node or Deno, and monthly. Both come
 //! from their latest GitHub release and must match the SHA-256 its API gives. The signed-in session is passed as a Netscape cookies file that exists
 //! only for the duration of the call.
 
+use std::fs::{File, OpenOptions};
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
@@ -99,14 +101,14 @@ async fn fetch(http: &reqwest::Client, bin: &Path, repo: &str, asset: &str) -> a
     let bytes = get(url, 120).await?.bytes().await?;
     let got = format!("{:x}", Sha256::digest(&bytes));
     anyhow::ensure!(got == want, "{asset}'s SHA-256 is {got}, not {want}");
-    let tmp = bin.with_extension("part");
-    std::fs::write(&tmp, &bytes)?;
+    let mut tmp = tempfile::NamedTempFile::new_in(bin.parent().ok_or_else(|| anyhow::anyhow!("missing helper directory"))?)?;
+    tmp.write_all(&bytes)?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+        tmp.as_file().set_permissions(std::fs::Permissions::from_mode(0o700))?;
     }
-    std::fs::rename(&tmp, bin)?;
+    tmp.persist(bin)?;
     Ok(())
 }
 
@@ -116,13 +118,68 @@ fn download_of(release: &Value, asset: &str) -> Option<(String, String)> {
     Some((a["browser_download_url"].as_str()?.to_owned(), crate::update::asset_sha256(a)?))
 }
 
-/// Cookie files a crash left behind, with the session in them: nothing's using them at launch.
+const COOKIE_DIR_PREFIX: &str = "ytm-yt-dlp-cookies-";
+const COOKIE_FILE: &str = "cookies.txt";
+
+struct CookieJar {
+    // Close the lock before TempDir removes the directory.
+    _lock: File,
+    dir: tempfile::TempDir,
+}
+
+impl CookieJar {
+    fn create(data_dir: &Path, cookie: &str) -> anyhow::Result<Self> {
+        let mut dir = tempfile::Builder::new();
+        dir.prefix(COOKIE_DIR_PREFIX);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            dir.permissions(std::fs::Permissions::from_mode(0o700));
+        }
+        let dir = dir.tempdir_in(data_dir)?;
+        let lock = File::create_new(dir.path().join("lock"))?;
+        lock.try_lock()?;
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut jar = options.open(dir.path().join(COOKIE_FILE))?;
+        writeln!(jar, "# Netscape HTTP Cookie File")?;
+        for item in cookie.split(';') {
+            if let Some((key, value)) = item.trim().split_once('=') {
+                anyhow::ensure!(!key.is_empty() && !item.chars().any(char::is_control), "invalid session cookie");
+                writeln!(jar, ".youtube.com\tTRUE\t/\tTRUE\t2147483647\t{key}\t{value}")?;
+            }
+        }
+        Ok(Self { _lock: lock, dir })
+    }
+
+    fn path(&self) -> PathBuf {
+        self.dir.path().join(COOKIE_FILE)
+    }
+}
+
+/// Remove cookies left by a crash. A process still using a jar holds its lock.
 pub fn remove_leftover_cookies(data_dir: &Path) {
     let Ok(files) = std::fs::read_dir(data_dir) else { return };
     for f in files.flatten() {
         let name = f.file_name();
         let name = name.to_string_lossy();
-        if name.starts_with("cookies-") && name.ends_with(".txt") {
+        let path = f.path();
+        if name.starts_with(COOKIE_DIR_PREFIX) && f.file_type().is_ok_and(|t| t.is_dir()) && path.join(COOKIE_FILE).is_file() {
+            if let Ok(lock) = OpenOptions::new().read(true).write(true).open(path.join("lock"))
+                && lock.try_lock().is_ok()
+            {
+                let _ = std::fs::remove_file(path.join(COOKIE_FILE));
+                drop(lock);
+                let _ = std::fs::remove_file(path.join("lock"));
+                let _ = std::fs::remove_dir(path);
+            }
+        } else if name.strip_prefix("cookies-").and_then(|s| s.strip_suffix(".txt")).is_some_and(|s| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())) {
+            // Earlier versions used a timestamp in the data folder.
             let _ = std::fs::remove_file(f.path());
         }
     }
@@ -136,6 +193,7 @@ fn has_runtime() -> bool {
 }
 
 pub async fn resolve(http: &reqwest::Client, data_dir: &Path, cookie: &str, video_id: &str, format: Format) -> anyhow::Result<Stream> {
+    anyhow::ensure!(std::env::var("YTM_ALLOW_EXTERNAL_HELPERS").as_deref() == Ok("1"), "external playback helpers are disabled (YTM_ALLOW_EXTERNAL_HELPERS=1 to enable)");
     let bin = ensure(http, data_dir, BIN, REPO, ASSET, MAX_AGE).await?;
     // Signed in, yt-dlp can't get at the audio without solving YouTube's challenges: with
     // Node or Deno installed, or the Node fetched for it. Until that's here, QuickJS, at
@@ -171,25 +229,14 @@ pub async fn resolve(http: &reqwest::Client, data_dir: &Path, cookie: &str, vide
 /// `runtime`: a JavaScript runtime yt-dlp is told about (`node:<path>`, `quickjs:<path>`)
 /// when there's no Node or Deno on the `PATH` for it to find.
 fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cookie: &str, format: Format) -> anyhow::Result<Stream> {
-    // Unique name per call; removed on every exit path by the guard below.
-    let nonce = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let jar = data_dir.join(format!("cookies-{nonce}.txt"));
-    struct Remove<'a>(&'a Path);
-    impl Drop for Remove<'_> {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_file(self.0);
-        }
-    }
-    let _guard = Remove(&jar);
-    let mut txt = String::from("# Netscape HTTP Cookie File\n");
-    for kv in cookie.split(';') {
-        if let Some((k, v)) = kv.trim().split_once('=') {
-            txt.push_str(&format!(".youtube.com\tTRUE\t/\tTRUE\t2147483647\t{k}\t{v}\n"));
-        }
-    }
-    std::fs::write(&jar, txt)?;
-
+    let jar = CookieJar::create(data_dir, cookie)?;
     let mut cmd = Command::new(bin);
+    cmd.env("YTDLP_NO_PLUGINS", "1")
+        .env_remove("NODE_OPTIONS")
+        .env_remove("NODE_PATH")
+        .env_remove("PYTHONPATH")
+        .env_remove("PYTHONHOME")
+        .args(["--ignore-config", "--no-plugin-dirs", "--no-remote-components"]);
     let selector = match format {
         Format::File => "140/bestaudio[ext=m4a]",
         Format::SafariHls => {
@@ -199,7 +246,7 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
         }
     };
     cmd.args(["--js-runtimes", "node", "--no-warnings", "--no-playlist", "--no-cache-dir", "-f", selector, "-j", "--cookies"])
-        .arg(&jar)
+        .arg(jar.path())
         .args(runtime.into_iter().flat_map(|r| ["--js-runtimes", r]))
         .args(crate::proxy::ytdlp_args())
         .arg(format!("https://music.youtube.com/watch?v={video_id}"));
@@ -254,11 +301,12 @@ fn run(bin: &Path, runtime: Option<&str>, data_dir: &Path, video_id: &str, cooki
         if line.contains("Requested format is not available") && runtime.is_none() && !has_runtime() {
             anyhow::bail!("this song needs Node.js (nodejs.org) installed to play");
         }
-        anyhow::bail!("{}", line.trim_start_matches("ERROR: ").trim());
+        // stderr may contain signed URLs, request headers, or proxy credentials.
+        anyhow::bail!("yt-dlp failed ({})", out.status);
     }
-    let v: Value = serde_json::from_slice(&out.stdout)?;
+    let v: Value = serde_json::from_slice(&out.stdout).map_err(|_| anyhow::anyhow!("yt-dlp returned invalid stream metadata"))?;
     // yt-dlp writes the cookies back, with any Google replaced while it ran.
-    let replaced = std::fs::read_to_string(&jar)
+    let replaced = std::fs::read_to_string(jar.path())
         .unwrap_or_default()
         .lines()
         // HttpOnly cookies (the session ones) may be written as `#HttpOnly_.youtube.com…`.
@@ -286,13 +334,62 @@ mod tests {
     fn a_release_says_where_its_asset_is_and_its_hash() {
         let release = serde_json::json!({ "assets": [
             { "name": "yt-dlp", "browser_download_url": "https://example.com/yt-dlp", "digest": "sha256:11" },
-            { "name": "yt-dlp_linux", "browser_download_url": "https://example.com/yt-dlp_linux", "digest": "sha256:AB12" },
+            { "name": "yt-dlp_linux", "browser_download_url": "https://example.com/yt-dlp_linux", "digest": format!("sha256:{}", "AB12".repeat(16)) },
             { "name": "yt-dlp_macos", "browser_download_url": "https://example.com/yt-dlp_macos", "digest": null },
         ] });
-        assert_eq!(download_of(&release, "yt-dlp_linux"), Some(("https://example.com/yt-dlp_linux".to_owned(), "ab12".to_owned())));
+        assert_eq!(download_of(&release, "yt-dlp_linux"), Some(("https://example.com/yt-dlp_linux".to_owned(), "ab12".repeat(16))));
+        assert_eq!(download_of(&release, "yt-dlp"), None);
         // Without a hash to check it against, it isn't downloaded.
         assert_eq!(download_of(&release, "yt-dlp_macos"), None);
         assert_eq!(download_of(&release, "yt-dlp.exe"), None);
+    }
+
+    #[tokio::test]
+    async fn helpers_without_opt_in_leave_the_data_directory_untouched() {
+        if std::env::var("YTM_ALLOW_EXTERNAL_HELPERS").as_deref() == Ok("1") {
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let http = reqwest::Client::builder().proxy(reqwest::Proxy::all("http://127.0.0.1:0").unwrap()).build().unwrap();
+        let error = resolve(&http, dir.path(), "", "unplayed", Format::File).await.err().expect("opt-in required");
+        assert!(error.to_string().contains("external playback helpers are disabled"));
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn cookie_file_is_private_and_cleanup_preserves_a_live_jar() {
+        let dir = tempfile::tempdir().unwrap();
+        let jar = CookieJar::create(dir.path(), "a=1; b=2").unwrap();
+        let path = jar.path();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(std::fs::metadata(jar.dir.path()).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        remove_leftover_cookies(dir.path());
+        let contents = std::fs::read_to_string(&path).unwrap();
+        assert!(contents.contains(".youtube.com\tTRUE\t/\tTRUE\t2147483647\tb\t2\n"));
+        drop(jar);
+        assert!(!path.exists());
+        assert!(CookieJar::create(dir.path(), "a=1\ninvalid").is_err());
+        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn cleanup_removes_abandoned_and_legacy_cookie_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let jar = CookieJar::create(dir.path(), "a=1").unwrap();
+        let abandoned = jar.dir.keep();
+        drop(jar._lock);
+        let legacy = dir.path().join("cookies-123456.txt");
+        let unrelated = dir.path().join("cookies-recipe.txt");
+        std::fs::write(&legacy, "a=1").unwrap();
+        std::fs::write(&unrelated, "recipe").unwrap();
+        remove_leftover_cookies(dir.path());
+        assert!(!abandoned.exists());
+        assert!(!legacy.exists());
+        assert!(unrelated.exists());
     }
 
     /// The real downloads, into an empty folder: both land there, checked, and run.

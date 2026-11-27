@@ -60,13 +60,13 @@ cat > "$pkg/DEBIAN/control" <<EOF
 Package: ytm-rs
 Version: $epoch$debver
 Architecture: $arch
-Maintainer: grapedjuice <82706397+grapedjuice@users.noreply.github.com>
+Maintainer: intpoln <120346574+intpoln@users.noreply.github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
 Depends: $depends
 Recommends: pulseaudio-utils
 Section: sound
 Priority: optional
-Homepage: https://github.com/grapedjuice/ytm-rs
+Homepage: https://github.com/intpoln/ytm-rs
 Description: Native YouTube Music client
  A fast, native YouTube Music client.
 EOF

@@ -284,30 +284,32 @@ impl Session {
 
     /// Upload an audio file to the account's library, like "Upload music" on
     /// music.youtube.com.
-    pub async fn upload(&self, http: &reqwest::Client, path: &Path) -> anyhow::Result<()> {
+    pub async fn upload(&self, path: &Path) -> anyhow::Result<()> {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let p = path.to_owned();
         let bytes = tokio::task::spawn_blocking(move || std::fs::read(p)).await??;
         anyhow::ensure!(bytes.len() <= 300 * 1024 * 1024, "{name} is larger than 300 MB");
         let start = format!("https://upload.youtube.com/upload/usermusic/http?authuser={}", self.session_index);
-        self.resumable(http, &start, "https://music.youtube.com/", format!("filename={name}"), bytes, 600).await?;
+        self.resumable(&start, "https://music.youtube.com/", format!("filename={name}"), bytes, 600).await?;
         Ok(())
     }
 
     /// Upload a picture as a playlist's cover, as the pencil on its artwork does on
     /// music.youtube.com: the id of the uploaded image, for `ytm::set_playlist_cover`.
-    pub async fn upload_playlist_cover(&self, http: &reqwest::Client, playlist_id: &str, jpeg: Vec<u8>) -> anyhow::Result<String> {
+    pub async fn upload_playlist_cover(&self, playlist_id: &str, jpeg: Vec<u8>) -> anyhow::Result<String> {
         let referer = format!("https://music.youtube.com/playlist?list={playlist_id}");
-        let done = self.resumable(http, "https://music.youtube.com/playlist_image_upload/playlist_custom_thumbnail", &referer, String::new(), jpeg, 60).await?;
+        let done = self.resumable("https://music.youtube.com/playlist_image_upload/playlist_custom_thumbnail", &referer, String::new(), jpeg, 60).await?;
         let answer: Value = done.json().await?;
         answer["encryptedBlobId"].as_str().map(str::to_owned).ok_or_else(|| anyhow::anyhow!("YouTube Music didn't take the picture"))
     }
 
     /// A resumable upload, started at `start` and then sent in one go, with the web
     /// client's headers and the visitor ID on both requests. The finishing response.
-    async fn resumable(&self, http: &reqwest::Client, start: &str, referer: &str, start_body: String, bytes: Vec<u8>, send_secs: u64) -> anyhow::Result<reqwest::Response> {
+    async fn resumable(&self, start: &str, referer: &str, start_body: String, bytes: Vec<u8>, send_secs: u64) -> anyhow::Result<reqwest::Response> {
         const ORIGIN: &str = "https://music.youtube.com";
+        let http = crate::proxy::credential_http()?;
         let req = |url: &str| -> anyhow::Result<reqwest::RequestBuilder> {
+            let url = crate::proxy::credential_url(url, &["music.youtube.com", "upload.youtube.com"])?;
             let mut req = http
                 .post(url)
                 .header("User-Agent", UA)

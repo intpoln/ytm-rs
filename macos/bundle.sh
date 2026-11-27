@@ -2,8 +2,8 @@
 # Make ytm-rs.app from a built binary:
 #   macos/bundle.sh target/release/ytm-rs 0.2.24 out [portable]
 # With `portable`, the app keeps its data in a folder beside itself (see portable.txt).
-# The app is signed ad hoc (there's no Developer ID), so macOS asks before its first
-# launch: right-click it and pick Open, or run `xattr -dr com.apple.quarantine ytm-rs.app`.
+# The local bundle uses an ad-hoc signature. Distributing a Developer ID signed
+# and notarized release requires the publisher's signing credentials.
 set -e
 
 bin=$1

@@ -2,17 +2,16 @@
 //! throttling parameter) with yt-dlp's EJS solver, run in an embedded QuickJS, so no
 //! Node or yt-dlp process is involved.
 //!
-//! The player script is preprocessed once per player version and cached on disk, along
-//! with its compiled bytecode (source and debug info stripped). Loading that takes a
-//! fraction of parsing the 4 MB script, so the worker thread can exit soon after each
-//! burst of solves and give QuickJS's ~20 MB back instead of holding it all session.
+//! The player script is preprocessed once per player version and cached as source text.
+//! The worker parses it with QuickJS and keeps the context in memory until it goes idle.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{RecvTimeoutError, Sender};
-use rquickjs::{Context, Runtime, qjs};
+use rquickjs::{Context, Runtime, context::EvalOptions};
 use tokio::sync::oneshot;
 
 /// yt-dlp/ejs 0.8.0 (Unlicense; bundles meriyah, ISC, and astring, MIT), with the core
@@ -26,6 +25,10 @@ const IDLE: Duration = Duration::from_secs(20);
 const PLAYER_TTL: Duration = Duration::from_secs(3600);
 /// Far longer than preparing a player or a solve takes, even on a slow machine.
 const JS_LIMIT: Duration = Duration::from_secs(60);
+/// The preprocessor builds a syntax tree for a multi-megabyte player.
+const JS_HEAP_LIMIT: usize = 512 << 20;
+/// The cached source usually takes about 4 MiB.
+const SOURCE_LIMIT: u64 = 32 << 20;
 
 #[derive(Clone)]
 pub struct Player {
@@ -187,11 +190,17 @@ fn watchdog(rt: &Runtime) {
     rt.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
 }
 
-/// Parse the player and extract its solver functions into a standalone script.
-fn preprocess(base: &str) -> anyhow::Result<String> {
+fn runtime() -> anyhow::Result<Runtime> {
     let rt = Runtime::new()?;
+    rt.set_memory_limit(JS_HEAP_LIMIT);
     rt.set_max_stack_size(64 << 20);
     watchdog(&rt);
+    Ok(rt)
+}
+
+/// Parse the player and extract its solver functions into a standalone script.
+fn preprocess(base: &str) -> anyhow::Result<String> {
+    let rt = runtime()?;
     let ctx = Context::full(&rt)?;
     ctx.with(|ctx| {
         let input = serde_json::json!({"type": "player", "player": base, "output_preprocessed": true, "requests": []});
@@ -203,68 +212,20 @@ fn preprocess(base: &str) -> anyhow::Result<String> {
 }
 
 fn load(path: &Path) -> anyhow::Result<(Runtime, Context)> {
-    let t = std::time::Instant::now();
-    let rt = Runtime::new()?;
-    rt.set_max_stack_size(64 << 20);
-    watchdog(&rt);
+    let t = Instant::now();
+    let mut pre = String::new();
+    std::fs::File::open(path)?.take(SOURCE_LIMIT + 1).read_to_string(&mut pre)?;
+    anyhow::ensure!(pre.len() as u64 <= SOURCE_LIMIT, "cached player source is too large");
+
+    let rt = runtime()?;
     let ctx = Context::full(&rt)?;
-    let cached = path.with_extension("qbc");
-    let fresh = match std::fs::read(&cached) {
-        Ok(bc) => ctx.with(|ctx| run_bytecode(&ctx, &bc)).inspect_err(|e| log::info!("jsc: cached bytecode unusable ({e:#}); recompiling")).is_err(),
-        Err(_) => true,
-    };
-    if fresh {
-        let bc = compile(&std::fs::read_to_string(path)?)?;
-        ctx.with(|ctx| run_bytecode(&ctx, &bc))?;
-        let _ = std::fs::write(&cached, &bc);
-    }
+    let src = format!("var _r = {{n: null, sig: null}};\n(function (_result) {{\n{pre}\n}})(_r);");
+    // The player controls its own strict-mode directives.
+    let mut options = EvalOptions::default();
+    options.strict = false;
+    ctx.with(|ctx| ctx.eval_with_options::<(), _>(src, options).map_err(|e| js_err(&ctx, e)))?;
     log::debug!("jsc: loaded solver in {:?}", t.elapsed());
     Ok((rt, ctx))
-}
-
-/// Compile the preprocessed solver (a function body that fills `_result`) to bytecode
-/// that defines the global `_r`.
-fn compile(pre: &str) -> anyhow::Result<Vec<u8>> {
-    let rt = Runtime::new()?;
-    rt.set_max_stack_size(64 << 20);
-    watchdog(&rt);
-    let ctx = Context::full(&rt)?;
-    // QuickJS's parser wants a NUL after the source.
-    let src = format!("var _r = {{n: null, sig: null}};\n(function (_result) {{\n{pre}\n}})(_r);\n\0");
-    ctx.with(|ctx| unsafe {
-        let c = ctx.as_raw().as_ptr();
-        let flags = (qjs::JS_EVAL_TYPE_GLOBAL | qjs::JS_EVAL_FLAG_COMPILE_ONLY) as i32;
-        let f = qjs::JS_Eval(c, src.as_ptr().cast(), (src.len() - 1) as _, c"solver.js".as_ptr(), flags);
-        if qjs::JS_IsException(f) {
-            return Err(js_err(&ctx, rquickjs::Error::Exception));
-        }
-        let mut len = 0;
-        let flags = (qjs::JS_WRITE_OBJ_BYTECODE | qjs::JS_WRITE_OBJ_STRIP_SOURCE | qjs::JS_WRITE_OBJ_STRIP_DEBUG) as i32;
-        let buf = qjs::JS_WriteObject(c, &mut len, f, flags);
-        qjs::JS_FreeValue(c, f);
-        anyhow::ensure!(!buf.is_null(), "js: couldn't write bytecode");
-        let out = std::slice::from_raw_parts(buf, len as usize).to_vec();
-        qjs::js_free(c, buf.cast());
-        Ok(out)
-    })
-}
-
-/// Run bytecode from `compile` in `ctx`.
-fn run_bytecode(ctx: &rquickjs::Ctx, bc: &[u8]) -> anyhow::Result<()> {
-    unsafe {
-        let c = ctx.as_raw().as_ptr();
-        let f = qjs::JS_ReadObject(c, bc.as_ptr(), bc.len() as _, qjs::JS_READ_OBJ_BYTECODE as i32);
-        if qjs::JS_IsException(f) {
-            return Err(js_err(ctx, rquickjs::Error::Exception));
-        }
-        // Consumes `f`.
-        let r = qjs::JS_EvalFunction(c, f);
-        if qjs::JS_IsException(r) {
-            return Err(js_err(ctx, rquickjs::Error::Exception));
-        }
-        qjs::JS_FreeValue(c, r);
-    }
-    Ok(())
 }
 
 fn solve(ctx: &Context, n: Option<String>, sig: Option<String>) -> anyhow::Result<(Option<String>, Option<String>)> {
@@ -302,6 +263,20 @@ fn signature_timestamp(base: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loads_source_and_ignores_legacy_bytecode() {
+        let dir = tempfile::tempdir().unwrap();
+        let script = dir.path().join("player.js");
+        let old_cache = script.with_extension("qbc");
+        std::fs::write(&old_cache, b"old cache").unwrap();
+        assert!(load(&script).is_err());
+        std::fs::write(&script, "_result.n = s => s + 'n'; _result.sig = s => s + 's';").unwrap();
+
+        let (_rt, ctx) = load(&script).unwrap();
+        assert_eq!(solve(&ctx, Some("a".into()), Some("b".into())).unwrap(), (Some("an".into()), Some("bs".into())));
+        assert_eq!(std::fs::read(&old_cache).unwrap(), b"old cache");
+    }
 
     #[test]
     fn finds_player_id_and_sts() {

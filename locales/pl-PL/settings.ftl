@@ -23,7 +23,7 @@ settings-clear = Wyczyść
 ## Account
 
 settings-signed-in-desc = Zalogowano przez Google. Strona główna, biblioteka i polubienia pochodzą z tego konta. Dane logowania są szyfrowane w Menedżerze poświadczeń Windows.
-settings-signed-in-desc-system = Zalogowano przez Google. Strona główna, biblioteka i polubienia pochodzą z tego konta. Dane logowania są w pęku kluczy systemu albo, jeśli nie da się go użyć, w pliku, który możesz czytać tylko ty.
+settings-signed-in-desc-system = Zalogowano przez Google. Strona główna, biblioteka i polubienia pochodzą z tego konta. Dane logowania są w pęku kluczy systemu.
 settings-sign-out = Wyloguj się
 settings-channel = Kanał
 settings-channel-desc = Konto Google i każdy zarządzany przez nie kanał YouTube mają własną bibliotekę, polubienia, historię i rekomendacje.
@@ -383,7 +383,7 @@ settings-address = Adres
 settings-saved = Zapisano
 settings-save = Zapisz
 settings-proxy-password-note = Hasło w adresie jest zapisywane w Menedżerze poświadczeń Windows.
-settings-proxy-password-note-system = Hasło w adresie jest w pęku kluczy systemu albo, jeśli nie da się go użyć, w pliku, który możesz czytać tylko ty.
+settings-proxy-password-note-system = Hasło w adresie jest w pęku kluczy systemu.
 settings-checking = Sprawdzanie…
 settings-proxy-test-desc = Sprawdza, czy YouTube Music odpowiada przy tym ustawieniu.
 settings-test-connection = Sprawdź połączenie

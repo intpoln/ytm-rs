@@ -23,7 +23,7 @@ settings-clear = ล้าง
 ## Account
 
 settings-signed-in-desc = ลงชื่อเข้าใช้ด้วย Google ฟีดหลัก ห้องสมุด และการถูกใจของคุณมาจากบัญชีนี้ บันทึกที่เข้ารหัสใน Windows Credential Manager
-settings-signed-in-desc-system = ลงชื่อเข้าใช้ด้วย Google ฟีดหลัก ห้องสมุด และการถูกใจของคุณมาจากบัญชีนี้ บันทึกในพวงกุญแจของระบบ หรือถ้าใช้ไม่ได้ ก็ในไฟล์ที่มีแต่คุณที่อ่านได้
+settings-signed-in-desc-system = ลงชื่อเข้าใช้ด้วย Google ฟีดหลัก ห้องสมุด และการถูกใจของคุณมาจากบัญชีนี้ บันทึกในพวงกุญแจของระบบ
 settings-sign-out = ออกจากระบบ
 settings-channel = ช่อง
 settings-channel-desc = บัญชี Google ของคุณและแต่ละช่อง YouTube ที่จัดการจะมีไลบรารี การถูกใจ ประวัติ และคำแนะนำเป็นของตัวเอง
@@ -383,7 +383,7 @@ settings-address = ที่อยู่
 settings-saved = บันทึกแล้ว
 settings-save = บันทึก
 settings-proxy-password-note = รหัสผ่านในที่อยู่จะถูกเก็บไว้ใน Windows Credential Manager
-settings-proxy-password-note-system = รหัสผ่านในที่อยู่จะถูกเก็บในพวงกุญแจของระบบ หรือถ้าใช้ไม่ได้ ก็ในไฟล์ที่มีแต่คุณที่อ่านได้
+settings-proxy-password-note-system = รหัสผ่านในที่อยู่จะถูกเก็บในพวงกุญแจของระบบ
 settings-checking = กำลังตรวจสอบ...
 settings-proxy-test-desc = ตรวจสอบว่า YouTube Music ตอบผ่านการตั้งค่านี้
 settings-test-connection = ทดสอบการเชื่อมต่อ

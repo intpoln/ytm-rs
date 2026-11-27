@@ -23,7 +23,7 @@ settings-clear = Temizle
 ## Account
 
 settings-signed-in-desc = Google ile oturum açıldı. Ana sayfa akışınız, kitaplığınız ve beğenileriniz bu hesaptan gelir. Windows Kimlik Bilgisi Yöneticisi'nde şifrelenmiş olarak kaydedildi.
-settings-signed-in-desc-system = Google ile oturum açıldı. Ana sayfa akışınız, kitaplığınız ve beğenileriniz bu hesaptan gelir. Sistemin anahtarlığında saklanır; kullanılamazsa yalnızca sizin okuyabileceğiniz bir dosyada.
+settings-signed-in-desc-system = Google ile oturum açıldı. Ana sayfa akışınız, kitaplığınız ve beğenileriniz bu hesaptan gelir. Sistemin anahtarlığında saklanır.
 settings-sign-out = Oturumu kapat
 settings-channel = Kanal
 settings-channel-desc = Google hesabınız ve yönettiği her YouTube kanalının kendi kitaplığı, beğenileri, geçmişi ve önerileri vardır.
@@ -383,7 +383,7 @@ settings-address = Adres
 settings-saved = Kaydedildi
 settings-save = Kaydet
 settings-proxy-password-note = Adresteki bir şifre Windows Kimlik Bilgisi Yöneticisinde tutulur.
-settings-proxy-password-note-system = Adresteki bir parola sistemin anahtarlığında tutulur; kullanılamazsa yalnızca sizin okuyabileceğiniz bir dosyada.
+settings-proxy-password-note-system = Adresteki bir parola sistemin anahtarlığında tutulur.
 settings-checking = Kontrol ediliyor…
 settings-proxy-test-desc = YouTube Music'nin bu ayar aracılığıyla yanıt verip vermediğini kontrol eder.
 settings-test-connection = Bağlantıyı test edin

@@ -1127,7 +1127,8 @@ impl App {
             language,
             updater: None,
             storage: Default::default(),
-            auto_update: get("auto_update").is_none_or(|v| v == "1"),
+            // Upstream saved its default as enabled. Require a new opt-in for this publisher.
+            auto_update: get("intpoln_auto_update").as_deref() == Some("1"),
             // A nightly build stays on nightlies until told otherwise. In a Flatpak,
             // Flatpak picks the version, so it's whichever this build is.
             update_nightly: get("update_channel")
@@ -2331,7 +2332,7 @@ impl eframe::App for App {
         storage.set_string("output_device", self.destination.key());
         storage.set_string("output_device_name", self.destination_name.clone());
         storage.set_string("language", self.language.clone().unwrap_or_default());
-        storage.set_string("auto_update", b(self.auto_update));
+        storage.set_string("intpoln_auto_update", b(self.auto_update));
         storage.set_string("update_channel", if self.update_nightly { "nightly" } else { "stable" }.to_owned());
         // eframe has just saved the window's geometry. Minimized or in the tray that's
         // 0×0 at -32000, which would reopen as a speck: keep the last real one instead.
@@ -2437,13 +2438,12 @@ impl eframe::App for App {
         }
         // A downloaded update installs as the app closes (and relaunches it when the
         // user asked to restart).
-        let update_ready = self.updater.as_ref().is_some_and(|u| matches!(u.state(), crate::update::State::Ready { .. }));
-        if let Some(u) = &self.updater
-            && (self.restart_for_update || self.auto_update || (self.restart_app && update_ready))
+        if (self.restart_for_update || self.auto_update)
+            && let Some(u) = &self.updater
+            && matches!(u.state(), crate::update::State::Ready { .. })
         {
             u.install(self.restart_for_update || self.restart_app);
-        }
-        if self.restart_app && !update_ready {
+        } else if self.restart_app {
             relaunch();
         }
     }

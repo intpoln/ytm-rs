@@ -18,6 +18,7 @@ backend-offline = Не удаётся связаться с YouTube Music. Ск�
 backend-offline-in-downloads = Не удаётся связаться с YouTube Music. Скачанные треки продолжают играть.
 backend-offline-proxy = Не удаётся связаться с YouTube Music через прокси (Настройки › Сеть › Прокси). Скачанные треки продолжают играть.
 backend-unreachable = не удаётся связаться с YouTube Music
+status-temporary-sign-in = Вход выполнен на этот сеанс. Разблокируйте или включите системное хранилище, чтобы сохранить данные входа.
 backend-session-expired = Сеанс YouTube истёк. Войдите снова, чтобы открыть медиатеку.
 backend-empty-download = В «{ $title }» нет треков для скачивания
 backend-rating = Оценка трека

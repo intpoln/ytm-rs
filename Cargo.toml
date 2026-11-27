@@ -148,7 +148,10 @@ winresource = "0.1.31"
 # full window's size doesn't constrain where the mini player can go.
 # It also hears the X11 settings that come after it connects, and takes the cursor size
 # from them (#326): see the ytm-rs notes in vendor/winit/src/platform_impl/linux/x11/xdisplay.rs.
+# glib 0.18.5 from crates.io (SHA-256 233daaf6e83ae6a12a52055f568f9d7cf4671dabb78ff9560ab6da230ce00ee5).
+# Backport for RUSTSEC-2024-0429: https://github.com/gtk-rs/gtk-rs-core/pull/1343
 [patch.crates-io]
+glib = { path = "vendor/glib" }
 epaint = { path = "vendor/epaint" }
 souvlaki = { path = "vendor/souvlaki" }
 winit = { path = "vendor/winit" }

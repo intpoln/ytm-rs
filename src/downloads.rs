@@ -404,13 +404,9 @@ pub fn path(video_id: &str) -> Option<PathBuf> {
     STATE.read().unwrap().index.get(video_id).map(|e| e.path.clone()).filter(|p| p.is_file())
 }
 
-/// The file of a downloaded song, or of a music video's song version: what its menu
-/// shows in the folder. Disk work.
+/// The indexed audio file, including one temporarily locked by Windows.
 pub fn file_for(t: &Track) -> Option<PathBuf> {
-    path(&t.id).or_else(|| {
-        let p = entry_for(&STATE.read().unwrap(), t).map(|e| e.path.clone());
-        p.filter(|p| p.is_file())
-    })
+    entry_for(&STATE.read().unwrap(), t).map(|entry| entry.path.clone())
 }
 
 /// Whether all these songs are downloaded, as last looked (no look at the files now, so

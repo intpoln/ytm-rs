@@ -70,6 +70,7 @@ pub enum Req {
     /// Save a song's audio to the downloads folder. `for_video`: the music video it's the
     /// song version of, which then plays it from the file (offline too).
     Download { track: Track, for_video: Option<String> },
+    RemoveDownload(Track),
     /// Download the songs of an album or playlist (`target`; fetched whole when `tracks`
     /// is `None`) or of a selection (`target` `None`). Songs already downloaded are
     /// skipped. More than `LARGE_DOWNLOAD` to go asks first (`Resp::ConfirmDownload`)
@@ -170,6 +171,7 @@ impl Req {
             Req::ServerQueue => crate::tr!("ui-queue"),
             Req::SongRating { .. } => crate::tr!("backend-rating"),
             Req::Upload(_) => crate::tr!("nav-upload-music"),
+            Req::RemoveDownload(_) => crate::tr!("download-remove"),
             Req::Download { .. } | Req::DownloadMany { .. } => crate::tr!("settings-download"),
             Req::Lyrics(_) => crate::tr!("settings-lyrics"),
             Req::Segments { .. } => "SponsorBlock",
@@ -443,6 +445,7 @@ pub enum Resp {
     ServerQueue(ytm::ServerQueue),
     /// Upload finished: how many files went up, and which failed.
     Uploaded { done: usize, failed: Vec<String> },
+    DownloadRemoved,
     Downloaded { title: String, path: PathBuf },
     /// Every album, playlist or selection being downloaded, after one of them moved on.
     /// A finished one (`DownloadRun::finished`) is listed this once.
@@ -1382,6 +1385,10 @@ impl Backend {
                 Req::PlayCollection { target } => {
                     let (title, tracks) = self.tracks_of(&target, me).await?;
                     Resp::PlayQueue { target, title, tracks }
+                }
+                Req::RemoveDownload(track) => {
+                    tokio::task::spawn_blocking(move || crate::downloads::remove(&track)).await??;
+                    Resp::DownloadRemoved
                 }
                 Req::Download { track: t, for_video } => {
                     let (path, _) = self.download(&t, for_video, false, None).await?;

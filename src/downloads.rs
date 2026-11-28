@@ -680,8 +680,7 @@ fn tag_lyrics(audio: &Path, video_id: &str, set: &LyricsSet) {
     // One write to a file at a time: a new pick and a play can both retag it. What it
     // should hold is worked out once it's this one's turn, so a write that waited can't
     // put back a pick or setting that a write before it already replaced.
-    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _files = AUDIO_FILES.lock().unwrap_or_else(|e| e.into_inner());
     let want = {
         let c = CHOICE.read().unwrap();
         let source = crate::lyrics::choose(&c.order, &c.pins, video_id, set);
@@ -731,13 +730,41 @@ pub fn open(video_id: &str) -> Option<Arc<Shared>> {
     Some(Shared::from_bytes(data, entry.duration_ms, entry.loudness_db))
 }
 
+// Serialize removal with saving audio and rewriting its lyrics tags.
+static AUDIO_FILES: Mutex<()> = Mutex::new(());
+
+pub fn remove(track: &Track) -> anyhow::Result<()> {
+    let _files = AUDIO_FILES.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(path) = file_for(track) else { return Ok(()) };
+    for attempt in 0..=10 {
+        match std::fs::remove_file(&path) {
+            Ok(()) => break,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break,
+            Err(e) if cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)) => {
+                if attempt == 10 {
+                    anyhow::bail!("{}", crate::tr!("download-file-busy"));
+                }
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+            Err(e) => return Err(e.into()),
+        }
+    }
+    {
+        let mut st = STATE.write().unwrap();
+        st.index.retain(|_, e| e.path != path);
+        st.relink();
+    }
+    LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    write_index();
+    Ok(())
+}
+
 /// Write a downloaded song into the folder (`list`'s own, given one) and remember it.
 /// Returns the file. `stands_for`: the music video `t` is the song version of.
 pub fn save(t: &Track, audio: &[u8], duration_ms: u64, loudness_db: Option<f32>, cover: Option<Vec<u8>>, stands_for: Option<String>, list: Option<&ListFolder>) -> anyhow::Result<PathBuf> {
     // One save at a time: two songs of the same name would otherwise both find it free,
     // and two lists of the same name the same folder.
-    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _files = AUDIO_FILES.lock().unwrap_or_else(|e| e.into_inner());
     // A copy: the disk work below doesn't hold up the rest of the app.
     let (mine, dirs, root) = {
         let st = STATE.read().unwrap();
@@ -1095,6 +1122,20 @@ mod tests {
         let video = |id: &str| Track { music_video: true, ..song(id, "V") };
         assert!(is_listed(&song("c", "C")) && is_listed(&video("vc")));
         assert!(!is_listed(&song("x", "X")) && !is_listed(&video("vx")));
+
+        let playing = open("d").unwrap();
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::OpenOptionsExt;
+            let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&d).unwrap();
+            assert!(remove(&song("d", "D")).is_err());
+            assert!(is_listed(&song("d", "D")));
+            drop(held);
+        }
+        remove(&song("d", "D")).unwrap();
+        assert!(!d.exists() && !is_listed(&song("d", "D")));
+        assert!(playing.is_complete());
+        remove(&song("d", "D")).unwrap();
 
         // A cover tagged the way a download is, read back: a file with no audio, just the
         // boxes the tags need.

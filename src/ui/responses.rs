@@ -362,6 +362,14 @@ impl App {
                     self.loading = false;
                 }
             }
+            Resp::DownloadRemoved => {
+                self.all_downloaded.clear();
+                if self.page == Page::Library(LibTab::Downloads) {
+                    self.selection.clear();
+                    self.read_downloads();
+                }
+                self.toast(crate::tr!("download-removed"));
+            }
             Resp::Downloaded { title, path } => {
                 log::info!("downloaded to {}", path.display());
                 self.toast(crate::tr!("status-downloaded", title = title.as_str()));

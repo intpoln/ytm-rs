@@ -281,6 +281,7 @@ impl App {
                     self.pinned.insert(0, id);
                 }
             }
+            Action::RemoveDownload(track) => self.backend.request(Req::RemoveDownload(track)),
             Action::Download(track) => {
                 self.toast(crate::tr!("status-downloading", title = track.title.as_str()));
                 // The song version playing for a music video: that video plays the file too.

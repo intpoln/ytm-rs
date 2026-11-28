@@ -60,3 +60,6 @@ nav-no-uploads = No uploads yet
 nav-open-folder = Open folder
 nav-offline-downloads = Songs saved on this computer. They play from their files, so they work offline and without signing in.
 nav-no-downloads = No downloads yet. Download a song from its ⋯ menu, or a whole album or playlist from its page.
+download-remove = Remove from downloads
+download-removed = Removed from downloads
+download-file-busy = Windows reports the file is in use. Close the program using it and try again.

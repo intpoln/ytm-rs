@@ -277,6 +277,7 @@ pub enum Action {
     RemoveFromPlaylist(Vec<usize>),
     /// A song of your own playlist dragged to the gap between rows, if `id` is still at `from`.
     PlaylistMove { from: usize, gap: usize, id: String },
+    RemoveDownload(Track),
     Download(Track),
     /// Download an album or playlist (fetched whole when the songs are `None`), or a
     /// selection (no target), by its name.

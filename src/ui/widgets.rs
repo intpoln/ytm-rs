@@ -1240,6 +1240,9 @@ pub fn song_actions(ui: &mut Ui, t: &Track, liked: bool, remove: Option<usize>, 
             if menu_action(ui, Some(icon::FOLDER_OPEN), crate::tr!("widget-show-in-folder")) {
                 crate::downloads::show_file(&path);
             }
+            if menu_action(ui, Some(icon::TRASH_2), crate::tr!("download-remove")) {
+                acts.push(Action::RemoveDownload(t.clone()));
+            }
         }
         None => {
             if menu_action(ui, Some(icon::DOWNLOAD), crate::tr!("settings-download")) {
@@ -1308,6 +1311,9 @@ pub fn song_action_icons(ui: &mut Ui, t: &Track, liked: bool, acts: &mut Vec<Act
             Some(path) => {
                 if icon(ui, icon::FOLDER_OPEN, crate::tr!("widget-show-in-folder")) {
                     crate::downloads::show_file(&path);
+                }
+                if icon(ui, icon::TRASH_2, crate::tr!("download-remove")) {
+                    acts.push(Action::RemoveDownload(t.clone()));
                 }
             }
             None => {

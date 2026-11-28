@@ -1,0 +1,87 @@
+name: Build and verify the Windows x64 installer
+
+on:
+  push:
+    branches: [build/windows-x64-09f9222]
+    paths: [.github/workflows/verify-windows-x64.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_COMMIT: 09f92228bebed1c5a45ed736599399159c381b68
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        check: [tests, installer]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ env.APP_COMMIT }}
+          persist-credentials: false
+
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: 1.100.0
+
+      - name: Check source revision
+        run: |
+          if ((git rev-parse HEAD) -ne $env:APP_COMMIT) { throw 'Unexpected source revision' }
+
+      - name: Run Windows tests
+        if: matrix.check == 'tests'
+        env:
+          CARGO_PROFILE_TEST_DEBUG: '0'
+        run: cargo test --locked
+
+      - name: Build x64 executable
+        if: matrix.check == 'installer'
+        run: cargo build --release --locked
+
+      - name: Compile installer with Inno Setup 6.7.4
+        if: matrix.check == 'installer'
+        run: |
+          $package = Join-Path $env:RUNNER_TEMP 'innosetup-6.7.4.exe'
+          $compiler = Join-Path $env:RUNNER_TEMP 'InnoSetup'
+          Invoke-WebRequest 'https://github.com/jrsoftware/issrc/releases/download/is-6_7_4/innosetup-6.7.4.exe' -OutFile $package
+          if ((Get-FileHash $package).Hash -ne 'A549929319F9120716677C685535CA4671E4B937B5FDC87E2585F32D8EB30E8C') { throw 'Inno Setup checksum mismatch' }
+          $p = Start-Process $package -Wait -PassThru -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER',"/DIR=`"$compiler`"")
+          if ($p.ExitCode -ne 0) { throw "Inno Setup installation returned $($p.ExitCode)" }
+          & "$compiler\ISCC.exe" /Q installer\ytm-rs.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC returned $LASTEXITCODE" }
+
+      - name: Verify per-user installation and removal
+        if: matrix.check == 'installer'
+        run: |
+          $built = (Resolve-Path 'target/release/ytm-rs.exe').Path
+          $setup = (Resolve-Path 'installer/Output/ytm-rs-setup-0.4.0.exe').Path
+          $dest = Join-Path $env:RUNNER_TEMP 'ytm-rs-smoke'
+          $argsList = @('/CURRENTUSER', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$dest`"")
+          $p = Start-Process $setup -ArgumentList $argsList -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Installation returned $($p.ExitCode)" }
+          $app = Join-Path $dest 'ytm-rs.exe'
+          if ((Get-FileHash $built).Hash -ne (Get-FileHash $app).Hash) { throw 'Installed binary differs from the build' }
+          $p = Start-Process (Join-Path $dest 'unins000.exe') -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -Wait -PassThru
+          if (($p.ExitCode -ne 0) -or (Test-Path $app)) { throw 'Uninstall check failed' }
+          $out = New-Item -ItemType Directory -Path verified
+          $name = 'ytm-rs-0.4.0-intpoln-09f9222-windows-x64-setup.exe'
+          Copy-Item $setup (Join-Path $out $name)
+          $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          Write-Host "Installer SHA-256: $hash"
+          "$hash  $name" | Set-Content -Encoding ascii (Join-Path $out 'SHA256SUMS.txt')
+
+      - name: Upload verified installer
+        if: matrix.check == 'installer'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+        with:
+          name: ytm-rs-windows-x64-09f9222
+          path: verified/
+          if-no-files-found: error
+          retention-days: 30

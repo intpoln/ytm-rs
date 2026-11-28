@@ -1025,9 +1025,7 @@ impl Backend {
         // Several requests answered at once ask together; one check is enough.
         static CHECKING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
         let Ok(_one) = CHECKING.try_lock() else { return };
-        if self.api.account().is_none() {
-            return;
-        }
+        let Some(checking) = self.api.account() else { return };
         // Signing out deletes the session, so only once youtube.com shows it signed out
         // twice, a minute apart (each after a rotation, which can bring it back). One
         // signed-out answer can be a hiccup (throttling, a consent or "unusual traffic"
@@ -1037,7 +1035,7 @@ impl Backend {
             if let Err(e) = self.api.rotate().await {
                 log::info!("rotating cookies while checking the session: {e:#}");
             }
-            let Some(account) = self.api.account() else { return };
+            let Some(account) = self.api.account().filter(|s| s.same_login(&checking)) else { return };
             match self.api.session_from_cookie(&account.cookie).await {
                 Ok(_) => return,
                 Err(e) if e.is::<ytmapi::NotSignedIn>() => {
@@ -1053,8 +1051,9 @@ impl Backend {
                 }
             }
         }
+        if !self.api.sign_out(Some(&checking)) { return; }
+        *self.premium.lock().await = Err(None);
         log::warn!("signed-in session no longer valid");
-        self.forget_session().await;
         let _ = self.tx.send(Resp::LoggedIn(false));
         let _ = self.tx.send(Resp::Error(crate::tr!("backend-session-expired").to_owned()));
         self.wake();
@@ -1075,7 +1074,7 @@ impl Backend {
     }
 
     async fn forget_session(&self) {
-        self.api.sign_out();
+        self.api.sign_out(None);
         *self.premium.lock().await = Err(None);
         let profile = self.login_profile();
         let _ = tokio::task::spawn_blocking(move || crate::login::forget(&profile)).await;

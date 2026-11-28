@@ -130,13 +130,19 @@ impl Api {
     }
 
     /// Sign out: forget the session, saved copy included, under its lock.
-    pub fn sign_out(&self) {
+    pub fn sign_out(&self, expected: Option<&Session>) -> bool {
         let mut slot = self.account.write().unwrap();
+        if let Some(expected) = expected
+            && !slot.as_ref().is_some_and(|s| s.same_login(expected))
+        {
+            return false;
+        }
         if let Some(dir) = self.file.parent() {
             Session::remove(dir);
         }
         *slot = None;
         self.epoch.fetch_add(1, Relaxed);
+        true
     }
 
     /// Whether a signed-in request came back signed out since the last call: Google
@@ -504,19 +510,21 @@ impl Api {
 
     /// Check a signed-in cookie with YouTube and read which account/channel it is for.
     pub async fn session_from_cookie(&self, cookie: &str) -> anyhow::Result<Session> {
-        let resp = crate::proxy::http()
+        let resp = crate::proxy::credential_http()?
             .get("https://www.youtube.com/results?search_query=")
             .header("User-Agent", webmusic::UA)
             .header("Cookie", cookie)
             .timeout(Duration::from_secs(15))
             .send()
             .await?;
-        // Checking the current session: keep what Google replaced while answering.
+        anyhow::ensure!(resp.status().is_success(), "YouTube session check returned HTTP {}", resp.status());
+        let headers = resp.headers().clone();
+        let replacements = || headers.get_all("set-cookie").iter().filter_map(|c| c.to_str().ok());
         if let Some(a) = self.account().filter(|a| a.cookie == cookie) {
-            self.keep(&a, resp.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()));
+            self.keep(&a, replacements());
         }
-        let html = resp.error_for_status()?.text().await?;
-        anyhow::ensure!(html.contains("\"USER_SESSION_ID\":\""), NotSignedIn);
+        let html = resp.text().await?;
+        check_sign_in_page(&html)?;
         // `datasyncId` is "<page>||<user>" for a brand channel and "<user>||" for the
         // account's own channel; requests for a brand channel name it in X-Goog-PageId.
         let page_id = between(&html, "\"datasyncId\":\"", "\"").and_then(|d| {
@@ -526,8 +534,30 @@ impl Api {
         let session_index = between(&html, "\"SESSION_INDEX\":\"", "\"").and_then(|s| s.parse().ok()).unwrap_or(0);
         let mut session = Session::new(cookie.to_owned(), session_index, page_id);
         session.visitor_data = between(&html, "\"VISITOR_DATA\":\"", "\"").filter(|v| !v.is_empty()).map(str::to_owned);
-        Ok(session)
+        Ok(session.updated(replacements()).unwrap_or(session))
     }
+}
+
+/// Only YouTube's own page configuration can confirm a sign-out. Consent,
+/// traffic checks and incomplete pages can all arrive with HTTP 200.
+fn check_sign_in_page(html: &str) -> anyhow::Result<()> {
+    if between(html, "\"USER_SESSION_ID\":\"", "\"").is_some_and(|id| !id.is_empty()) {
+        return Ok(());
+    }
+    let mut signed_out = false;
+    for script in html.split("<script").skip(1) {
+        let Some((_, body)) = script.split_once('>') else { continue };
+        let body = body.split("</script>").next().unwrap_or("");
+        for tail in body.split("ytcfg.set(").skip(1) {
+            let Some(Ok(config)) = serde_json::Deserializer::from_str(tail).into_iter::<Value>().next() else { continue };
+            if config["USER_SESSION_ID"].as_str().is_some_and(|id| !id.is_empty()) {
+                return Ok(());
+            }
+            signed_out |= config["LOGGED_IN"] == false && (config["INNERTUBE_CLIENT_NAME"] == "WEB" || config["INNERTUBE_CONTEXT_CLIENT_NAME"] == 1);
+        }
+    }
+    anyhow::ensure!(!signed_out, NotSignedIn);
+    anyhow::bail!("YouTube did not confirm the account status")
 }
 
 /// youtube.com, loaded with the cookies, didn't show a signed-in page.
@@ -672,6 +702,15 @@ fn utc_offset_minutes() -> i32 {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn ambiguous_pages_do_not_confirm_sign_out() {
+        for page in ["Consent required", "<script>ytcfg.set({})</script>", "<script>ytcfg.set({\"LOGGED_IN\":false})</script>"] {
+            assert!(!super::check_sign_in_page(page).unwrap_err().is::<super::NotSignedIn>());
+        }
+        assert!(super::check_sign_in_page(r#"<script>ytcfg.set({"INNERTUBE_CLIENT_NAME":"WEB","LOGGED_IN":false});</script>"#).unwrap_err().is::<super::NotSignedIn>());
+        assert!(super::check_sign_in_page(r#"<script>ytcfg.set({"USER_SESSION_ID":"sample"});</script>"#).is_ok());
+    }
+
     use super::*;
 
     #[test]

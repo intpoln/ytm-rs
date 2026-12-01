@@ -465,13 +465,14 @@ impl Api {
             None => req.header("Cookie", CONSENT),
         };
         let resp = req.json(&payload).send().await?;
-        if let Some(a) = account {
-            self.keep(a, resp.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()));
-        }
+        let set_cookies: Vec<String> = resp.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok().map(str::to_owned)).collect();
         let status = resp.status();
         let text = resp.text().await?;
         if status.is_success() {
-            if account.is_some() {
+            // Only from a whole, successful answer: one cut off or failing may come from
+            // something in between and would replace the session's cookies for good.
+            if let Some(a) = account {
+                self.keep(a, set_cookies.iter().map(String::as_str));
                 self.refusals.store(0, Relaxed);
             }
         } else {
@@ -518,13 +519,15 @@ impl Api {
             .send()
             .await?;
         anyhow::ensure!(resp.status().is_success(), "YouTube session check returned HTTP {}", resp.status());
+        // Redirected elsewhere (a network's sign-in page, a consent page): says nothing.
+        anyhow::ensure!(youtube_page(resp.url()), "YouTube session check ended up at {}", resp.url().host_str().unwrap_or_default());
         let headers = resp.headers().clone();
         let replacements = || headers.get_all("set-cookie").iter().filter_map(|c| c.to_str().ok());
+        let html = resp.text().await?;
+        check_sign_in_page(&html)?;
         if let Some(a) = self.account().filter(|a| a.cookie == cookie) {
             self.keep(&a, replacements());
         }
-        let html = resp.text().await?;
-        check_sign_in_page(&html)?;
         // `datasyncId` is "<page>||<user>" for a brand channel and "<user>||" for the
         // account's own channel; requests for a brand channel name it in X-Goog-PageId.
         let page_id = between(&html, "\"datasyncId\":\"", "\"").and_then(|d| {
@@ -536,6 +539,10 @@ impl Api {
         session.visitor_data = between(&html, "\"VISITOR_DATA\":\"", "\"").filter(|v| !v.is_empty()).map(str::to_owned);
         Ok(session.updated(replacements()).unwrap_or(session))
     }
+}
+
+fn youtube_page(url: &reqwest::Url) -> bool {
+    url.scheme() == "https" && url.host_str().is_some_and(|h| h.eq_ignore_ascii_case("www.youtube.com"))
 }
 
 /// Only YouTube's own page configuration can confirm a sign-out. Consent,
@@ -712,6 +719,16 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn only_youtube_itself_confirms_sign_out() {
+        let url = |u: &str| reqwest::Url::parse(u).unwrap();
+        assert!(youtube_page(&url("https://www.youtube.com/results?search_query=")));
+        assert!(!youtube_page(&url("https://consent.youtube.com/m?continue=x")));
+        assert!(!youtube_page(&url("http://www.youtube.com/")));
+        assert!(!youtube_page(&url("http://192.168.0.1/login")));
+        assert!(!youtube_page(&url("https://www.youtube.com.example.net/")));
+    }
 
     #[test]
     fn session_refusals() {

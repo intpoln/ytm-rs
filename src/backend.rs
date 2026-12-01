@@ -1005,18 +1005,25 @@ impl Backend {
     /// Google signs out a copy that stops taking new ones.
     fn keep_signed_in(&self) {
         const EVERY: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+        // Offline or a dropped answer: soon again, so the short-lived cookies don't go
+        // stale (YouTube then answers as signed out) once the connection is back.
+        const RETRY: std::time::Duration = std::time::Duration::from_secs(60);
         let this = self.clone();
         self.rt.spawn(async move {
             loop {
+                let mut wait = EVERY;
                 if this.api.account().is_some() {
                     this.api.ensure_visitor().await;
                     match this.api.rotate().await {
                         Ok(()) => log::debug!("session cookies refreshed"),
                         Err(e) if e.is::<webmusic::Revoked>() => this.check_session().await,
-                        Err(e) => log::info!("refreshing session cookies failed: {e:#}"),
+                        Err(e) => {
+                            log::info!("refreshing session cookies failed, trying again in a minute: {e:#}");
+                            wait = RETRY;
+                        }
                     }
                 }
-                tokio::time::sleep(EVERY).await;
+                tokio::time::sleep(wait).await;
             }
         });
     }
@@ -1035,8 +1042,15 @@ impl Backend {
         // page), and a refused rotation alone isn't proof either: the clients whose
         // sessions last never sign out on their own.
         for attempt in 0..2 {
-            if let Err(e) = self.api.rotate().await {
-                log::info!("rotating cookies while checking the session: {e:#}");
+            // A signed-out page only says something about cookies Google just refreshed
+            // (or refused to): stale ones, after time offline, get one too.
+            match self.api.rotate().await {
+                Ok(()) => {}
+                Err(e) if e.is::<webmusic::Revoked>() => log::info!("rotating cookies while checking the session: {e:#}"),
+                Err(e) => {
+                    log::info!("couldn't rotate cookies while checking the session, leaving it signed in: {e:#}");
+                    return;
+                }
             }
             let Some(account) = self.api.account().filter(|s| s.same_login(&checking)) else { return };
             match self.api.session_from_cookie(&account.cookie).await {
@@ -1884,13 +1898,10 @@ impl Backend {
             let names: Vec<&str> = cookie.split(';').filter_map(|kv| kv.trim().split('=').next()).take(40).collect();
             log::warn!("cookie sign-in rejected: {e:#}; cookie names: {names:?}");
         })?;
-        let saved = self.api.sign_in(session);
-        // The sign-in window's copy of the session would go stale as the app takes new
-        // cookies, and opening it again would show Google the old ones, which it treats
-        // as stolen and signs the session out. Keep only the app's copy.
-        let profile = self.login_profile();
-        let _ = tokio::task::spawn_blocking(move || crate::login::forget(&profile)).await;
-        Ok(saved)
+        // The sign-in window already dropped its copy of the youtube.com cookies (see
+        // `login::forget_youtube_cookies`); its profile stays, so Google knows the device
+        // next time. Signing out still deletes it.
+        Ok(self.api.sign_in(session))
     }
 
     async fn start_playback(&self, listed: &str, song_of: Option<&Track>, carried: Option<Track>, generation: u64, at: std::time::Duration, report: bool) -> anyhow::Result<()> {

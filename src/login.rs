@@ -165,7 +165,6 @@ fn cookies_for(webview: &wry::WebView, url: &str) -> wry::Result<Vec<wry::cookie
 
 /// Whether a cookie for `domain` (".youtube.com", "youtube.com", "music.youtube.com")
 /// goes to `host`.
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn domain_matches(host: &str, domain: &str) -> bool {
     let domain = domain.trim_start_matches('.').to_ascii_lowercase();
     let host = host.to_ascii_lowercase();
@@ -173,7 +172,7 @@ fn domain_matches(host: &str, domain: &str) -> bool {
 }
 
 /// Delete the webview profile so the next sign-in starts fresh (on sign-out, and after
-/// signing in). The browser processes can hold its files for a moment after the
+/// a Spotify sign-in). The browser processes can hold its files for a moment after the
 /// window closes, so it tries again for a few seconds; blocks meanwhile.
 pub fn forget(profile_dir: &std::path::Path) {
     for tries in 1..=10 {
@@ -182,6 +181,25 @@ pub fn forget(profile_dir: &std::path::Path) {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return,
             Err(e) if tries == 10 => log::warn!("couldn't delete the sign-in window's profile {}: {e}", profile_dir.display()),
             Err(_) => std::thread::sleep(std::time::Duration::from_millis(500)),
+        }
+    }
+}
+
+/// The app takes over the youtube.com cookies and keeps them fresh; the window's copy
+/// would go stale, and showing Google a stale copy later can get the session signed
+/// out. Google's own (accounts.google.com) stay, so the next sign-in can offer the
+/// account to pick instead of asking for the password and the phone again.
+fn forget_youtube_cookies(webview: &wry::WebView) {
+    let cookies = match webview.cookies() {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("could not list cookies: {e}");
+            return;
+        }
+    };
+    for c in cookies.iter().filter(|c| c.domain().is_some_and(|d| domain_matches(d.trim_start_matches('.'), "youtube.com"))) {
+        if let Err(e) = webview.delete_cookie(c) {
+            eprintln!("could not delete cookie {}: {e}", c.name());
         }
     }
 }
@@ -252,6 +270,9 @@ fn run(site: Site, profile_dir: PathBuf) -> anyhow::Result<Outcome> {
                             Site::Spotify => c.value().to_owned(),
                             Site::Google => cookies.iter().map(|c| format!("{}={}", c.name(), c.value())).collect::<Vec<_>>().join("; "),
                         });
+                        if let Site::Google = site {
+                            forget_youtube_cookies(&webview);
+                        }
                         *flow = ControlFlow::Exit;
                     }
                 }

@@ -278,8 +278,11 @@ impl Session {
             .json(&body)
             .send()
             .await?;
-        self.note_replaced(resp.headers());
-        Ok(resp.error_for_status()?.json().await?)
+        let resp = resp.error_for_status()?;
+        let headers = resp.headers().clone();
+        let v = resp.json().await?;
+        self.note_replaced(&headers);
+        Ok(v)
     }
 
     /// Upload an audio file to the account's library, like "Upload music" on

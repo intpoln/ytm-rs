@@ -361,24 +361,26 @@ async fn relay_one(client: &mut TcpStream) -> anyhow::Result<()> {
 /// custom proxy, or none at all, needs saying. (Chromium takes no password here: an
 /// authenticated proxy asks for it in the window.) WebKitGTK goes by the desktop's
 /// proxy settings, which outside GNOME and KDE are usually none: it's told whichever
-/// proxy is in effect.
-pub fn webview(b: wry::WebViewBuilder<'_>) -> wry::WebViewBuilder<'_> {
+/// proxy is in effect. `unbound`: no device-bound sessions (see `login::run`).
+pub fn webview(b: wry::WebViewBuilder<'_>, unbound: bool) -> wry::WebViewBuilder<'_> {
     #[cfg(windows)]
     let b = {
         use wry::WebViewBuilderExtWindows;
-        // Override wry's defaults so SmartScreen and device-bound sessions follow WebView2 policy.
-        const UI_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI";
+        // Override wry's defaults so SmartScreen follows WebView2 policy.
+        let features = if unbound { "--disable-features=msWebOOUI,msPdfOOUI,DeviceBoundSessions,EnableBoundSessionCredentials" } else { "--disable-features=msWebOOUI,msPdfOOUI" };
         let args = match (active(), active().resolve()) {
-            (Setting::Off, _) => format!("{UI_ARGS} --no-proxy-server"),
+            (Setting::Off, _) => format!("{features} --no-proxy-server"),
             (Setting::Custom(_), Some(p)) => {
                 let scheme = if p.scheme().starts_with("socks") { "socks5" } else { p.scheme() };
                 let (host, port) = (p.host_str().unwrap_or_default(), p.port_or_known_default().unwrap_or(8080));
-                format!("{UI_ARGS} --proxy-server={scheme}://{host}:{port}")
+                format!("{features} --proxy-server={scheme}://{host}:{port}")
             }
-            _ => UI_ARGS.to_owned(),
+            _ => features.to_owned(),
         };
         b.with_additional_browser_args(args)
     };
+    #[cfg(not(windows))]
+    let _ = unbound;
     #[cfg(target_os = "linux")]
     if let Some(p) = webkit_proxy() {
         let endpoint = wry::ProxyEndpoint { host: p.host_str().unwrap_or_default().to_owned(), port: p.port_or_known_default().unwrap_or(8080).to_string() };

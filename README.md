@@ -238,7 +238,7 @@ The relay in `server/` is a separate Cloudflare Worker, also in Rust ([workers-r
 - Lyrics come from the providers Better Lyrics uses (Better Lyrics, Unison, Musixmatch, LRCLib and others), so availability depends on the track. Translations come from the lyrics when included, otherwise from Unison or Google Translate; machine translations and romanization can be rough.
 - The first song after launch can take about 5 seconds to start while the app prepares YouTube's player. After that, songs start instantly.
 - The built-in player handles supported signed-in streams, including Premium playback. Some age-restricted tracks need an external fallback. Set `YTM_ALLOW_EXTERNAL_HELPERS=1` when starting the app to allow it to download and run yt-dlp and, if needed, a JavaScript runtime. This gives the yt-dlp process access to your YouTube session for that request.
-- On Windows, Google sign-in follows WebView2's device-bound session policy. Google may ask you to sign in again when the native player's session expires.
+- On Windows, the Google sign-in window turns off device-bound sessions, the way Firefox and Safari sign in, so the session the app keeps can be renewed without the window's key.
 - No audio goes through the Listen together relay. It only passes along what's playing and where; every listener streams the song from YouTube Music themselves.
 - Themes are native translations of CSS themes, so some details differ from the originals. Fonts that can't be redistributed (SF Pro, Spotify's) are replaced with the closest open fonts.
 - ytm-rs is an unofficial client. Changes to YouTube Music or third-party services can affect playback, sign-in or lyrics.

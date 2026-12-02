@@ -998,6 +998,10 @@ impl Backend {
         }
         let backend = Self { rt: Arc::new(rt), api, tx, audio, wake, prefetched: Default::default(), staged: Default::default(), current: Default::default(), data_dir, lyrics, translate, jsc, premium: Arc::new(tokio::sync::Mutex::new(Err(None))), hq: Default::default(), backup_stream: Default::default(), clean: Default::default(), visionos_hls: Default::default(), songs: Default::default(), batch: Default::default() };
         backend.keep_signed_in();
+        let old_profile = backend.data_dir.join("webview");
+        if old_profile.exists() {
+            backend.rt.spawn_blocking(move || crate::login::forget(&old_profile));
+        }
         Ok(backend)
     }
 
@@ -2854,7 +2858,9 @@ impl Backend {
 
     /// Webview profile used by the sign-in window.
     pub fn login_profile(&self) -> PathBuf {
-        self.data_dir.join("webview")
+        // Not "webview": sign-ins up to 0.4.1 left a device-bound Google session there,
+        // which the unbound sign-in window can't renew.
+        self.data_dir.join("webview-google")
     }
 
     /// Report an error from outside the request flow (e.g. the sign-in window).
